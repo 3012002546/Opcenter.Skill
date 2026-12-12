@@ -1,0 +1,160 @@
+# Opcenter 二开 Skill 使用指南
+
+**当前适用版本为 Opcenter 2307。** 后续适配新版本时，按目标版本复核模型、平台 API、UI 组件和构建工具链，完成回归验证后再更新适用版本。
+
+在现有工程上开发，先看手里有什么。只有一个菜单名或按钮名时，先查它调用的 App 入口。已经知道公开命令和参数时，可以直接做页面。需要新增写入行为时，先确定由哪个功能块保存数据。
+
+## 按任务选 Skill
+
+| 你现在要做的事 | 从这里开始 | 应拿到的结果 |
+|---|---|---|
+| 接手旧包，查某个按钮调了什么、同名实体来自哪里 | [opcenter-extract-contracts](opcenter-extract-contracts/SKILL.md) | App 入口、源模型、入参和响应、实现位置、未解析引用清单 |
+| 新增实体、Facet、增删改命令、读取函数或复合命令 | [opcenter-crud-backend](opcenter-crud-backend/SKILL.md) | 模型声明、Handler 文件对、工程接入、App 公开契约和调用报文 |
+| 做独立管理页、给宿主页加标签、做主从编辑或自定义侧栏 | [opcenter-crud-page](opcenter-crud-page/SKILL.md) | 可导航的页面或嵌入组件、服务调用、资源注册和回读验证 |
+| 随安装包交付默认状态、任务定义、参数或其他初值 | [opcenter-dbinit](opcenter-dbinit/SKILL.md) | 指定 Installer 中的 XML 差异、完整逻辑键、引用与环境依赖 |
+| 任务进入指定状态后自动检查或处理 | [opcenter-trigger-task](opcenter-trigger-task/SKILL.md) | 任务定义、事件处理程序、订阅条件、业务命令和状态回查 |
+| 操作员从任务清单打开页面，填写、暂存、完成或退出 | [opcenter-interactive-task](opcenter-interactive-task/SKILL.md) | TaskUI 绑定、AngularJS 组件、实例参数读写和退出处理 |
+| 手动建项后补工程依赖、恢复引用包、按顺序编译 | [opcenter-packages-build](opcenter-packages-build/SKILL.md) | 按请求提供检查结果、修复差异、恢复日志或 Installer ZIP 核验结果 |
+
+## 第一次怎么用
+
+在包含目标工程的工作区打开对话。已加载的 Skill 可用 `$技能名` 点名。未安装时，直接让模型读取对应的 `SKILL.md`。本文的 Skill 路径均相对于 `Opcenter.Skill` 目录。每个 Skill 都能单独使用，有 `scripts` 的目录连同脚本一起保留。
+
+例如，先做一次只读检查，把下面的示例包名和工程根目录换成实际值。
+
+> 请读取 `Opcenter.Skill` 目录下的 `opcenter-extract-contracts/SKILL.md`。分析 `<工程根目录>/Projects/AdapterApp` 和 `<工程根目录>/FunctionalBlocks/ProductionData`，把 App 入口、功能块来源、请求和响应、Handler 位置整理到 `<工程根目录>/work/adapter-contracts.md`。未解析引用单列，只生成报告。
+
+换成自己的需求时，给出**工程位置、业务动作、验收条件和允许的操作范围**。例如“在宿主物料页加一个规格标签，切换物料后只显示当前物料的规格。先列出文件和缺失契约，只做评估”。需要落地时可以改为“修改源码并做静态校验”或“按指定配置编译并核对 ZIP”。
+
+示例工程根目录下，`FunctionalBlocks` 存放功能块库（FBLibrary），`Projects` 存放独立应用（FBApp），`ExtensionProjects` 存放扩展应用（FBExtAp，也称 EApp）。给扩展应用提需求时，同时说明宿主 App、基线版本以及入口在宿主原页还是新菜单。工程名、功能块源命令名和页面调用的公开名可能各不相同。见 [后台的包与模型说明](opcenter-crud-backend/SKILL.md#域包依赖与模型目录)。
+
+## 七个 Skill 分别怎么用
+
+下面的示例可独立使用。示例中的登记单、检查规则和任务完成条件均为教学假设，实际开发时换成已确认的业务规则。
+
+### 1. opcenter-extract-contracts · 从入口追到实现
+
+给出一个 App 或扩展 App、相关功能块目录。遇到外部系统类型，可附上同版本的 `App.Remote.metadata`。拿到报告后先查 **App 入口**，再按来源全名跟到 Command、参数类型和 Handler。报告中的直接调用只覆盖源码里能识别的写法，辅助方法和外部程序集需要继续追踪。
+
+> $opcenter-extract-contracts 分析 AdapterApp 和 ProductionData，追踪 InteroperationConfiguration 的新增入口。列出公开名、源命令、是否为复合命令、入参形状、返回键和实现位置。把缺少来源的引用单列到报告里。
+
+交付时核对 PackageKind、SourceModel、SourceVersion、HostApp、ServiceAppName、PublishedName，沿来源链接查字段、单条或集合、响应键与 Handler。输入工程显式声明的引用版本和所给源码版本冲突时，提取器停止生成。扩展模型的 Domain 提供宿主服务候选名，继续对照宿主引用、服务配置和 `/sit-svc/Application/<App>/odata/$metadata`。零未解析引用只说明本次可识别的引用已匹配。
+
+### 2. opcenter-crud-backend · 新建或补齐读写能力
+
+说明目标域、功能块、消费 App、主从关系和一次提交的范围。新增一个字段时也要说明它属于实体、命令入参还是读取结果。已有入口优先核对契约与实现，缺少公开别名时先查 App 公共对象模型（POM）。
+
+> $opcenter-crud-backend 在指定的 OperationalData 功能块和独立 App 中实现登记单 EntrySheet 与明细 EntryLine。整单一次保存，任一行失败须全部回滚。返回表头 Id，提供按该 Id 回读明细的 Reading Function。列出模型、Handler 与 HandlerExecution、类库编译项、App 发布名和请求报文。
+
+需要整单原子写入时，让同域功能块根命令持有写事务。App 复合命令调用多个根命令时，各根命令独立提交，必须处理部分成功。发布别名复用源命令实现。若页面需要经复合命令取得表头 Id，外层响应也要声明并传回该字段。见 [完整主从示例](opcenter-crud-backend/SKILL.md#首次开发保存一张登记单并回读明细)。
+
+### 3. opcenter-crud-page · 从菜单或宿主页接通读写
+
+说明从哪里打开、选中哪一条数据、每次保存一行还是整单。标准列表和表单可选 `.mdui`，修改宿主原有模型驱动页先查 `.ext`，复杂草稿或自定义交互可选 AngularJS Screen 或 UIComponent。页面所在包决定文件位置，公开目标操作的 App 决定请求中的 `appName`。
+
+> $opcenter-crud-page 在扩展应用的宿主物料原页增加规格标签。选择物料后按父 Id 读取明细，每次只保存一行。沿用已发布命令，列出读写服务、父键和明细键。验证快速切换物料、取消编辑和保存后刷新。
+
+验收时从真实菜单进入。核对切换父项后旧响应不会覆盖新明细，保存成功后用返回键回读。若 POST 已成功而 GET 失败，保留返回键并单独重读。见 [页面入口与文件选择](opcenter-crud-page/SKILL.md#项目位置与要开发的文件)。
+
+### 4. opcenter-dbinit · 把初始配置放进 Installer
+
+提供目标 `.iproj`、实体来源、逻辑键、初值和父级引用。按模型生成的 DBInit 架构确定可初始化的实体和关系。内置示例覆盖 ReferenceData 状态、MasterData 任务定义及参数、OperationalData 接口配置。Automation 应用数据走产品专用配置流程。
+
+> $opcenter-dbinit 在指定 Installer 的 MasterData 区段为已有任务定义 ReviewPrecedingSteps 的 01 版补一个输入参数。按定义 NId、Revision 和参数 NId 核对父键与重复项。先列同键冲突，再生成 XML 差异并做结构检查。
+
+同一份输入第二次合并应无新增差异。脚本检查 XML 结构、任务定义与参数完整键、重复项和父级匹配。外部父定义默认列为待核对，要求随包提供时开启严格检查。其他实体的业务键、环境依赖和已存在数据仍须按模型及目标库核实。见 [三个域的内置示例](opcenter-dbinit/SKILL.md)。
+
+### 5. opcenter-trigger-task · 状态变化后自动执行
+
+提供任务定义 NId 和版本、任务类型、目标状态、实例参数、成功和失败分别怎么处理。说明 App Installer 与功能块位置，以及订阅由 App POM 预定义还是在目标工厂配置。
+
+> $opcenter-trigger-task 让 ReviewPrecedingSteps / 01 进入 InProgress 后自动检查前序工序。通过 TaskId 读取当前实例，满足条件才请求完成。请列出 DbInit、Event.ul、事件和命令文件对、订阅过滤及 worker role，验证重复投递和失败后重试。
+
+[触发型示例](opcenter-trigger-task/SKILL.md) 使用教学类型 `DemoEventTask`，TaskUI 留空。配置事件绑定后还需工厂订阅和 worker role。前序完成不会自动让当前任务重新进入 InProgress。示例通过受权的 `RetryStepCheck` 入口复查，启用前先落实权限、动作对账和服务端去重。
+
+### 6. opcenter-interactive-task · 从任务清单进入人工操作
+
+提供任务定义和版本、TaskUI、输入输出参数、允许暂存的条件、完成校验和未完成退出规则。定义用 NId 和 Revision 定位，操作运行实例用 TaskId，更新已有参数还要取得对应参数行 Id。
+
+> $opcenter-interactive-task 为 PPEConfirmationTask / 01 做一个从任务清单打开的确认页。回显输入，允许仅保存和确认完成。验证取消、宿主右上角关闭、恢复后回显以及提交超时。核对 TaskUI、组件注册名、模板路径和 UI 工程资源项。
+
+[交互型示例](opcenter-interactive-task/SKILL.md) 仅保存后继续编辑。正常退出时重读原实例，对仍在执行的任务至多请求一次暂停。完成已受理或结果未知时只回查，已完成时跳过暂停。若提交记录的根命令已请求完成，页面禁止再次调用 `CompleteTask`。
+
+### 7. opcenter-packages-build · 初始化、恢复和编译
+
+从已经在 Project Studio 手动创建并保存的 `.sln` 开始。给出解决方案路径、实际依赖顺序、工具链和构建配置。按本次意图选一句即可。
+
+| 想做的操作 | 可直接发送的请求 |
+|---|---|
+| 只检查 | $opcenter-packages-build 对 ProductionData 和 AdapterApp 只做依赖检查和编译预演，列出上游、缺项和恢复方式。 |
+| 初始化 | $opcenter-packages-build 初始化刚建好的目标解决方案，修复工程依赖、配置 BeforeBuild 刷新并复查，到此结束。 |
+| 补齐已有引用 | $opcenter-packages-build 按目标解决方案的 packages.reference 恢复现有版本并核对 HintPath。 |
+| 新增指定引用 | $opcenter-packages-build 在目标 App 中安装我给出的 ZIP，核对 Manifest、模型引用、Handler 和 Installer 的变化。 |
+| 实际编译 | $opcenter-packages-build 按给定依赖顺序以 Release、Any CPU 编译这两个解决方案，逐个独立恢复，报告退出码和 Installer ZIP，保留本地产物。 |
+
+初始化会修改缺项所在的工程文件。编译前每个解决方案分别执行一次独立恢复，模型的 BeforeBuild 刷新仍保留。下游需要使用本次上游产物时，先核对 Engineering 包库中的版本和内容。写入工程包库与服务器部署分别指定。见 [脚本参数和执行范围](opcenter-packages-build/SKILL.md)。
+
+## 多个 Skill 怎么配合
+
+按当前缺口接续。单独使用时从源模型和真实调用补齐输入。多个 Skill 同时参与时，每份文件和每个写动作只由一方负责。直接在对话里传递下面几项即可。
+
+| 交接内容 | 由谁提供 | 接收方怎么用 |
+|---|---|---|
+| 包类型、源模型全名和版本、宿主、服务短名、发布名 | 契约提取或已有源码 | 后台复用原实现，页面按服务与公开名调用，扩展补查宿主已有能力。 |
+| 请求与响应、事务范围、是否请求完成、回读键 | 后台 | 页面和 Task 使用同一请求形状，命令看 `result.data.Succeeded`，读取集合看 `result.value`。 |
+| 任务定义、版本、参数方向及类型、TaskUI | 触发或交互 Task | DbInit 只合并一次。Task 负责事件订阅或执行组件。普通页面只提供控件和草稿。 |
+| 变更工程、真实程序集依赖、编译项、Installer 资源和目标版本 | 每个负责改源码的 Skill | 构建 Skill 按上游顺序统一恢复和编译。分别记录源码、构建、包库和运行验证的结果。 |
+
+### 用同一套示例推演
+
+| 场景 | 全程采用的契约 | 如何验收 |
+|---|---|---|
+| 原因代码 | `ReasonApp / AddReason(NId, Name) → Id`，修改 `EditReason(Id, Name)`，删除 `RemoveReason(Id)` | 创建后按 Id 读取。独立的 `AddQuantities` 才返回 Ids 集合。 |
+| 登记单 | `EntryApp / SubmitEntrySheet → AddEntrySheet → CreateEntrySheet`，成功后 `ReadEntryLines(SheetId)` | 第二行同步写入失败时整单回滚。已保存但回读失败时只重发 GET。 |
+| 自动检查 | `ReviewPrecedingSteps / 01`，输入 WONId、WOPNId，状态事件按 TaskId 调用同名命令 | 明确拒绝与动作结果未知走不同路径。确认最终 Completed 才记为完成。 |
+| 人工确认 | `PPEConfirmationTask / 01`，`TaskDeskApp / SaveTaskOutputs` | 仅保存用 IsComplete=false。完成请求已受理时禁止重复提交及退出暂停。 |
+| 任务填报 | `TaskDeskApp / AddTaskRows → SubmitTaskRecord`，传 TaskId 和两层 Items | 同步拒绝验证事务回滚。动作订阅延迟时按 TaskId 核对记录和任务，避免再次写入。 |
+
+### 常用组合
+
+| 场景 | 推荐顺序 | 交接时最容易漏掉的内容 |
+|---|---|---|
+| 新建整单录入功能 | 后台 → 页面 → 编译 | 后台交付公开名、行类型和返回 Id。页面以一次提交为单位，按返回 Id 查明细。新工程可先做初始化。 |
+| 给宿主页加明细 | 契约提取 → 页面，缺读写能力时补后台 | 确认宿主版本、父键、实际公开服务和扩展后的别名。 |
+| 新增自动或人工任务 | 选对应 Task Skill → 需要时补后台 → 编译 | Task Skill 已含定义示例。跨包初值、同键冲突或历史配置审阅时再用 DbInit，复用同一份定义。 |
+| 人工填报后提交记录并完成任务 | 交互型 Task + 后台，复杂表格参考 CRUD 页面 | 明确谁请求完成、失败后查哪个 TaskId、写记录和完成动作各自的结果。 |
+
+### 任务卡住时查哪一层
+
+| 现象 | 先查什么 |
+|---|---|
+| 任务清单能看到实例，打开却是空白页 | 用交互型 Task 核对实例 TaskUI、组件注册名、JS 加载顺序和模板路径。 |
+| 已请求完成，任务仍在执行 | 按原 TaskId 查动作日志与 `ActionOnTaskRequested` 订阅。该事件的 `UserField3` 是动作标识。 |
+| 任务已进入 InProgress，自动检查没有执行 | 用触发型 Task 查 `TaskStatusChanged` 订阅、过滤值与 worker role。该事件的 `UserField3` 是目标状态。 |
+
+这两类事件的 `UserField4` 和 `UserField5` 分别对应任务类型和任务定义。排查时沿用同一个实例 Id，避免把同一定义下的多次执行混在一起。
+
+## 从 Opcenter.Skill 目录运行检查
+
+在 `Opcenter.Skill` 目录打开 PowerShell。将 `$projectRoot` 和示例包名换成实际值。Python 使用 3.10 或更高版本。第一条命令写入报告，后两条检查 XML 并预演编译。
+
+```powershell
+$projectRoot = '<工程根目录>'
+
+python ./opcenter-extract-contracts/scripts/extract.py `
+    --app "$projectRoot/Projects/AdapterApp" `
+    --library "$projectRoot/FunctionalBlocks/ProductionData" `
+    --out "$projectRoot/work/adapter-contracts.md"
+
+python ./opcenter-dbinit/scripts/check_dbinit.py `
+    "$projectRoot/Projects/TaskDeskApp/TaskDeskApp/TaskDeskApp.Installer/Config/Demo.Tasks.TaskDeskApp.Dbinit.xml" `
+    --require-task-parents
+
+$solutions = @(
+    "$projectRoot/FunctionalBlocks/ProductionData/ProductionData.sln"
+    "$projectRoot/Projects/AdapterApp/AdapterApp.sln"
+)
+& ./opcenter-packages-build/scripts/Build-OpSolution.ps1 -Solution $solutions -PlanOnly
+```
+
+多个功能块重复传 `--library`。用 `--metadata` 补充同版本系统类型。DbInit 跨文件检查可重复传 `--include`，示例假设定义齐套。编译预演只读工程和清单，实际构建还需要配套的 Visual Studio、Project Studio、MSBuild 和引用包。
