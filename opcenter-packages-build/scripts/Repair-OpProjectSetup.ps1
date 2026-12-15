@@ -13,6 +13,7 @@ Does not run MSBuild, restore packages or add assembly references.
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter(Mandatory,Position=0)][string]$Solution,
+    [ValidateSet('Keep','Enable','Disable')][string]$EngineeringCopy='Keep',
     [switch]$Apply
 )
 $ErrorActionPreference = 'Stop'
@@ -144,6 +145,27 @@ if ($setup.NeedsImport -or $setup.NeedsHook -or !$setup.NativeRestore) {
     if (!$setup.NativeRestore) { $changes += 'Call RestoreSimaticITUAFPackage in BeforeBuild' }
 }
 
+if ($EngineeringCopy -ne 'Keep') {
+    $state=$setup.CopyToEngineering
+    if (!$state.Repairable) { throw 'Inspect conditional, multiple or absent Installer definitions manually.' }
+    $desired=($EngineeringCopy -eq 'Enable').ToString()
+    if ($state.Stored -ne $desired) {
+        $root=[IO.Path]::GetDirectoryName($sln.Path)+[IO.Path]::DirectorySeparatorChar
+        if (!$setup.Installer.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)) { throw 'Installer outside solution.' }
+        $iproj=Read-OpSource $setup.Installer
+        if ($state.Stored -eq 'Missing') {
+            $anchor='</FunctionalBlockName>'
+            if ([regex]::Matches($iproj.Raw,$anchor).Count -ne 1) { throw 'Ambiguous installer property group.' }
+            $iproj.Updated=$iproj.Raw.Replace($anchor,$anchor+$iproj.NL+"    <AutoDeployPackage>$desired</AutoDeployPackage>")
+        } else {
+            $pattern='(?i)<AutoDeployPackage>\s*(true|false)\s*</AutoDeployPackage>'
+            if ([regex]::Matches($iproj.Raw,$pattern).Count -ne 1) { throw 'Ambiguous AutoDeployPackage markup.' }
+            $iproj.Updated=$iproj.Raw -replace $pattern,"<AutoDeployPackage>$desired</AutoDeployPackage>"
+        }
+        $files+=$iproj
+        $changes+="Copy to Engineering Target Folder: $($state.Stored) -> $desired"
+    }
+}
 $status = if ($files.Count) { 'Preview' } else { 'Unchanged' }
 $written = @()
 if ($Apply -and $files.Count -and $PSCmdlet.ShouldProcess(($files.Path -join ', '),'Repair OP project setup')) {
@@ -167,6 +189,9 @@ if ($Apply -and $files.Count -and $PSCmdlet.ShouldProcess(($files.Path -join ', 
         }
         $verified = & $audit -Solution $sln.Path -Detailed
         if ($verified.Issues.Count) { throw ($verified.Issues -join [Environment]::NewLine) }
+        if ($EngineeringCopy -ne 'Keep' -and (!$verified.CopyToEngineering.Repairable -or $verified.CopyToEngineering.Stored -ne $desired)) {
+            throw 'Copy to Engineering setting did not persist unconditionally.'
+        }
         $status = 'Applied'
     } catch {
         $failure = $_
@@ -183,6 +208,7 @@ if ($Apply -and $files.Count -and $PSCmdlet.ShouldProcess(($files.Path -join ', 
     Status=$status
     Solution=$sln.Path
     Kind=$setup.Kind
+    CopyToEngineering=if ($status -eq 'Applied') { $verified.CopyToEngineering } else { $setup.CopyToEngineering }
     Changes=$changes
     Files=@($files | ForEach-Object { $_.Path })
     Backups=@($written | ForEach-Object { $_.Backup })

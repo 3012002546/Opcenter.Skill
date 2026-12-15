@@ -1,0 +1,30 @@
+{
+  "Demo_Catalog_Entries": {
+    "Title": "General configuration",
+    "Master": "Configuration groups",
+    "Items": "Configuration items",
+    "NId": "Code",
+    "Name": "Name",
+    "Remark": "Remarks",
+    "IsEnabled": "Enabled",
+    "ValueType": "Value type",
+    "SortOrder": "Sort order",
+    "ItemValue": "Value",
+    "Reason": "Reason",
+    "Id": "ID",
+    "GroupId": "Group",
+    "Group_Id": "Group",
+    "LastUpdatedOn": "Last updated",
+    "IsLocked": "Locked",
+    "IsFrozen": "Frozen",
+    "CreateEntryGroup": "Create group",
+    "UpdateEntryGroup": "Update group",
+    "DeleteEntryGroup": "Delete group",
+    "CreateEntryItem": "Create item",
+    "UpdateEntryItem": "Update item",
+    "DeleteEntryItem": "Delete item",
+    "OpenGroup": "Open group",
+    "GroupDetails": "Configuration group",
+    "Overview": "Overview"
+  }
+}

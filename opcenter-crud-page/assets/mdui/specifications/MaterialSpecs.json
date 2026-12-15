@@ -1,0 +1,598 @@
+{
+  "id": "home.Demo_Specs_DemoSpecsExApp_MaterialSpecsDemo_MaterialSpecs",
+  "appName": "Material",
+  "appPrefix": "Siemens.SimaticIT.",
+  "urlPrefix": "MaterialSpecsDemo",
+  "title": "MaterialSpecs",
+  "header": "Demo_Specs_DemoSpecsExApp_MaterialSpecsDemo.Material",
+  "layoutTemplate": "masterDetails",
+  "activeContent": "",
+  "params": [],
+  "autoGenerate": true,
+  "securable": true,
+  "contents": {
+    "Master": {
+      "id": "Master",
+      "title": "Siemens_SimaticIT_Material.Master",
+      "master": true,
+      "multiplicity": "many",
+      "enableMultiSelection": false,
+      "entityRef": {
+        "entity": "Material",
+        "app": "Material",
+        "fullInfo": ""
+      },
+      "query": "",
+      "properties": [
+        {
+          "propertyRef": {
+            "entity": "Material",
+            "app": "Siemens.SimaticIT.Material",
+            "property": "NId"
+          },
+          "name": "NId",
+          "type": "String",
+          "label": "Siemens_SimaticIT_Material.NId",
+          "sortable": true
+        },
+        {
+          "propertyRef": {
+            "entity": "Material",
+            "app": "Siemens.SimaticIT.Material",
+            "property": "Name"
+          },
+          "name": "Name",
+          "type": "String",
+          "label": "Siemens_SimaticIT_Material.Name"
+        },
+        {
+          "propertyRef": {
+            "entity": "Material",
+            "app": "Siemens.SimaticIT.Material",
+            "property": "Id"
+          },
+          "name": "Id",
+          "type": "Guid",
+          "label": "Siemens_SimaticIT_Material.Id"
+        },
+        {
+          "propertyRef": {
+            "entity": "Material",
+            "app": "Siemens.SimaticIT.Material",
+            "property": "IsLocked"
+          },
+          "name": "IsLocked",
+          "type": "Boolean",
+          "label": "Siemens_SimaticIT_Material.IsLocked"
+        }
+      ],
+      "blueprintSettings": {
+        "viewMode": "c",
+        "viewOptions": "c",
+        "tileConfig": {
+          "titleField": "NId",
+          "propertyFields": [],
+          "indicators": [],
+          "commands": []
+        },
+        "gridConfig": {
+          "commands": [],
+          "columnDefs": [
+            {
+              "field": "NId",
+              "displayName": "Siemens_SimaticIT_Material.NId",
+              "type": "String"
+            },
+            {
+              "field": "Name",
+              "displayName": "Siemens_SimaticIT_Material.Name",
+              "type": "String"
+            }
+          ]
+        },
+        "serverSidePagination": true,
+        "enablePaging": false,
+        "filterBarOptions": "s",
+        "defaultSortingField": "NId",
+        "sortingDirection": "asc"
+      },
+      "actions": []
+    },
+    "SpecificationLines": {
+      "id": "SpecificationLines",
+      "title": "Demo_Specs_DemoSpecsExApp_MaterialSpecsDemo.SpecificationLines",
+      "master": false,
+      "multiplicity": "many",
+      "enableMultiSelection": false,
+      "entityRef": {
+        "entity": "DemoSpecsExApp_SampleSpecification",
+        "app": "Material",
+        "fullInfo": "Demo.Specs.Material.DemoSpecsExApp.POMModel.DataModel.DemoSpecsExApp_SampleSpecification"
+      },
+      "query": "$filter=MaterialId eq {{contents['Master'].selectedItem.Id}}",
+      "properties": [
+        {
+          "propertyRef": {
+            "entity": "DemoSpecsExApp_SampleSpecification",
+            "app": "Demo.Specs",
+            "property": "SDId"
+          },
+          "name": "SDId",
+          "type": "String",
+          "label": "SDId"
+        },
+        {
+          "propertyRef": {
+            "entity": "DemoSpecsExApp_SampleSpecification",
+            "app": "Demo.Specs",
+            "property": "SpecCount"
+          },
+          "name": "SpecCount",
+          "type": "Decimal",
+          "label": "SpecCount"
+        },
+        {
+          "propertyRef": {
+            "entity": "DemoSpecsExApp_SampleSpecification",
+            "app": "Demo.Specs",
+            "property": "SpecName01"
+          },
+          "name": "SpecName01",
+          "type": "String",
+          "label": "SpecName01",
+          "sortable": true,
+          "searchable": true,
+          "groupable": true
+        },
+        {
+          "propertyRef": {
+            "entity": "DemoSpecsExApp_SampleSpecification",
+            "app": "Demo.Specs",
+            "property": "SpecValue01"
+          },
+          "name": "SpecValue01",
+          "type": "Decimal",
+          "label": "SpecValue01",
+          "sortable": true,
+          "searchable": false,
+          "groupable": false
+        },
+        {
+          "propertyRef": {
+            "entity": "DemoSpecsExApp_SampleSpecification",
+            "app": "Demo.Specs",
+            "property": "SpecName02"
+          },
+          "name": "SpecName02",
+          "type": "String",
+          "label": "SpecName02",
+          "sortable": true,
+          "searchable": false,
+          "groupable": true
+        },
+        {
+          "propertyRef": {
+            "entity": "DemoSpecsExApp_SampleSpecification",
+            "app": "Demo.Specs",
+            "property": "SpecValue02"
+          },
+          "name": "SpecValue02",
+          "type": "Decimal",
+          "label": "SpecValue02",
+          "sortable": true,
+          "searchable": false,
+          "groupable": false
+        },
+        {
+          "propertyRef": {
+            "entity": "DemoSpecsExApp_SampleSpecification",
+            "app": "Demo.Specs",
+            "property": "SpecNo"
+          },
+          "name": "SpecNo",
+          "type": "String",
+          "label": "SpecNo"
+        },
+        {
+          "propertyRef": {
+            "entity": "DemoSpecsExApp_SampleSpecification",
+            "app": "Demo.Specs",
+            "property": "MaterialId"
+          },
+          "name": "MaterialId",
+          "type": "Guid",
+          "label": "MaterialId"
+        },
+        {
+          "propertyRef": {
+            "entity": "DemoSpecsExApp_SampleSpecification",
+            "app": "Demo.Specs",
+            "property": "Id"
+          },
+          "name": "Id",
+          "type": "Guid",
+          "label": "Id"
+        }
+      ],
+      "blueprintSettings": {
+        "viewMode": "g",
+        "viewOptions": "gm",
+        "tileConfig": {
+          "titleField": "SpecName01",
+          "propertyFields": [
+            {
+              "field": "SpecValue01",
+              "displayName": "SpecValue01",
+              "visible": {
+                "expression": ""
+              },
+              "fieldSource": ""
+            },
+            {
+              "field": "SpecName02",
+              "displayName": "SpecName02",
+              "visible": {
+                "expression": ""
+              },
+              "fieldSource": ""
+            },
+            {
+              "field": "SpecValue02",
+              "displayName": "SpecValue02",
+              "visible": {
+                "expression": ""
+              },
+              "fieldSource": ""
+            }
+          ],
+          "indicators": [],
+          "commands": []
+        },
+        "gridConfig": {
+          "commands": [],
+          "columnDefs": [
+            {
+              "field": "SpecName01",
+              "displayName": "SpecName01",
+              "type": "String"
+            },
+            {
+              "field": "SpecValue01",
+              "displayName": "SpecValue01",
+              "type": "Decimal"
+            },
+            {
+              "field": "SpecName02",
+              "displayName": "SpecName02",
+              "type": "String"
+            },
+            {
+              "field": "SpecValue02",
+              "displayName": "SpecValue02",
+              "type": "Decimal"
+            }
+          ]
+        },
+        "serverSidePagination": true,
+        "enablePaging": true,
+        "pagingOptions": {
+          "pageSizes": [
+            10,
+            25,
+            50
+          ],
+          "pageSize": 25,
+          "currentPage": 1
+        },
+        "filterBarOptions": "sqg",
+        "filterEnabled": false,
+        "defaultSortingField": "SpecName01",
+        "sortingDirection": "asc",
+        "exportManager": false
+      },
+      "actions": [
+        {
+          "id": "SpecAdd",
+          "title": "Demo_Specs_DemoSpecsExApp_MaterialSpecsDemo.SpecAdd",
+          "main": true,
+          "icon": "svg cmdAdd24",
+          "params": {},
+          "show": {
+            "expression": "activeContent === 'SpecificationLines' && contents.Master.selectedItem && contents.Master.selectedItem.IsLocked === false"
+          },
+          "behavior": {
+            "type": "command",
+            "commandRef": {
+              "command": "DemoSpecsExApp_CreateSampleSpecificationSingle",
+              "app": "Material",
+              "fullName": "Demo.Specs.Material.DemoSpecsExApp.POMModel.Commands.Published.DemoSpecsExApp_CreateSampleSpecificationSingle"
+            },
+            "displayMode": "sidePanel",
+            "sidePanelProperties": {
+              "mode": "modal",
+              "size": "small",
+              "position": "right",
+              "autoClose": false,
+              "showConfirmation": false
+            },
+            "panelTitle": "Demo_Specs_DemoSpecsExApp_MaterialSpecsDemo.SpecAdd",
+            "entityRef": {
+              "entity": "DemoSpecsExApp_SampleSpecification",
+              "app": "Material",
+              "fullInfo": "Demo.Specs.Material.DemoSpecsExApp.POMModel.DataModel.DemoSpecsExApp_SampleSpecification"
+            },
+            "query": "",
+            "disableWhen": {
+              "expression": "!action.fields.MaterialId || action.fields.MaterialId !== contents.Master.selectedItem.Id || contents.Master.selectedItem.IsLocked !== false"
+            },
+            "fields": [
+              {
+                "name": "SDId",
+                "type": "String",
+                "label": "SDId",
+                "parameterRef": {
+                  "parameter": "SDId"
+                },
+                "inputMode": "inputText",
+                "hidden": true
+              },
+              {
+                "name": "SpecCount",
+                "type": "Int32",
+                "label": "SpecCount",
+                "parameterRef": {
+                  "parameter": "SpecCount"
+                },
+                "inputMode": "numeric",
+                "hidden": true
+              },
+              {
+                "name": "SpecName01",
+                "type": "String",
+                "label": "Demo_Specs_DemoSpecsExApp.SpecName01",
+                "parameterRef": {
+                  "parameter": "SpecName01"
+                },
+                "inputMode": "inputText"
+              },
+              {
+                "name": "SpecValue01",
+                "type": "Decimal",
+                "label": "Demo_Specs_DemoSpecsExApp.SpecValue01",
+                "parameterRef": {
+                  "parameter": "SpecValue01"
+                },
+                "inputMode": "numeric"
+              },
+              {
+                "name": "SpecName02",
+                "type": "String",
+                "label": "Demo_Specs_DemoSpecsExApp.SpecName02",
+                "parameterRef": {
+                  "parameter": "SpecName02"
+                },
+                "inputMode": "inputText"
+              },
+              {
+                "name": "SpecValue02",
+                "type": "Decimal",
+                "label": "Demo_Specs_DemoSpecsExApp.SpecValue02",
+                "parameterRef": {
+                  "parameter": "SpecValue02"
+                },
+                "inputMode": "numeric"
+              },
+              {
+                "name": "SpecNo",
+                "type": "String",
+                "label": "SpecNo",
+                "parameterRef": {
+                  "parameter": "SpecNo"
+                },
+                "inputMode": "inputText",
+                "hidden": true
+              },
+              {
+                "name": "MaterialId",
+                "type": "Guid",
+                "label": "MaterialId",
+                "parameterRef": {
+                  "parameter": "MaterialId"
+                },
+                "inputMode": "inputText",
+                "hidden": true,
+                "value": {
+                  "expression": "contents['Master'].selectedItem.Id"
+                }
+              }
+            ],
+            "onExit": {
+              "refreshAndSelectContents": [
+                {
+                  "content": "SpecificationLines",
+                  "key": "SampleSpecificationId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "SpecUpdate",
+          "title": "Demo_Specs_DemoSpecsExApp_MaterialSpecsDemo.SpecUpdate",
+          "main": false,
+          "icon": "svg cmdEdit24",
+          "params": {
+            "Id": "contents.SpecificationLines.selectedItem.Id",
+            "MaterialId": "contents.Master.selectedItem.Id"
+          },
+          "show": {
+            "expression": "activeContent === 'SpecificationLines' && contents.Master.selectedItem && contents.Master.selectedItem.IsLocked === false && contents.SpecificationLines.selectedItem && contents.SpecificationLines.selectedItem.MaterialId === contents.Master.selectedItem.Id"
+          },
+          "behavior": {
+            "type": "command",
+            "commandRef": {
+              "command": "DemoSpecsExApp_UpdateSampleSpecificationSingle",
+              "app": "Material",
+              "fullName": "Demo.Specs.Material.DemoSpecsExApp.POMModel.Commands.Published.DemoSpecsExApp_UpdateSampleSpecificationSingle"
+            },
+            "displayMode": "sidePanel",
+            "sidePanelProperties": {
+              "mode": "modal",
+              "size": "small",
+              "position": "right",
+              "autoClose": false,
+              "showConfirmation": false
+            },
+            "panelTitle": "Demo_Specs_DemoSpecsExApp_MaterialSpecsDemo.SpecUpdate",
+            "entityRef": {
+              "entity": "DemoSpecsExApp_SampleSpecification",
+              "app": "Material",
+              "fullInfo": "Demo.Specs.Material.DemoSpecsExApp.POMModel.DataModel.DemoSpecsExApp_SampleSpecification"
+            },
+            "query": "$filter=Id eq {{params.Id}} and MaterialId eq {{params.MaterialId}}",
+            "disableWhen": {
+              "expression": "!action.queryResult.Id || params.MaterialId !== contents.Master.selectedItem.Id || contents.Master.selectedItem.IsLocked !== false || (action.queryResult.SpecCount != null && (action.queryResult.SpecCount % 1 !== 0 || action.queryResult.SpecCount < -2147483648 || action.queryResult.SpecCount > 2147483647))"
+            },
+            "fields": [
+              {
+                "name": "Id",
+                "type": "Guid",
+                "label": "Id",
+                "parameterRef": {
+                  "parameter": "Id"
+                },
+                "inputMode": "inputText",
+                "hidden": true
+              },
+              {
+                "name": "SDId",
+                "type": "String",
+                "label": "SDId",
+                "parameterRef": {
+                  "parameter": "SDId"
+                },
+                "inputMode": "inputText",
+                "hidden": true
+              },
+              {
+                "name": "SpecCount",
+                "type": "Int32",
+                "label": "SpecCount",
+                "parameterRef": {
+                  "parameter": "SpecCount"
+                },
+                "inputMode": "numeric",
+                "hidden": true
+              },
+              {
+                "name": "SpecName01",
+                "type": "String",
+                "label": "Demo_Specs_DemoSpecsExApp.SpecName01",
+                "parameterRef": {
+                  "parameter": "SpecName01"
+                },
+                "inputMode": "inputText"
+              },
+              {
+                "name": "SpecValue01",
+                "type": "Decimal",
+                "label": "Demo_Specs_DemoSpecsExApp.SpecValue01",
+                "parameterRef": {
+                  "parameter": "SpecValue01"
+                },
+                "inputMode": "numeric"
+              },
+              {
+                "name": "SpecName02",
+                "type": "String",
+                "label": "Demo_Specs_DemoSpecsExApp.SpecName02",
+                "parameterRef": {
+                  "parameter": "SpecName02"
+                },
+                "inputMode": "inputText"
+              },
+              {
+                "name": "SpecValue02",
+                "type": "Decimal",
+                "label": "Demo_Specs_DemoSpecsExApp.SpecValue02",
+                "parameterRef": {
+                  "parameter": "SpecValue02"
+                },
+                "inputMode": "numeric"
+              },
+              {
+                "name": "SpecNo",
+                "type": "String",
+                "label": "SpecNo",
+                "parameterRef": {
+                  "parameter": "SpecNo"
+                },
+                "inputMode": "inputText",
+                "hidden": true
+              },
+              {
+                "name": "MaterialId",
+                "type": "Guid",
+                "label": "MaterialId",
+                "parameterRef": {
+                  "parameter": "MaterialId"
+                },
+                "inputMode": "inputText",
+                "hidden": true
+              }
+            ],
+            "onExit": {
+              "refreshAndSelectContents": [
+                {
+                  "content": "SpecificationLines",
+                  "key": "Id"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "SpecDelete",
+          "title": "Demo_Specs_DemoSpecsExApp_MaterialSpecsDemo.SpecDelete",
+          "main": false,
+          "icon": "svg cmdTrash24",
+          "params": {},
+          "show": {
+            "expression": "activeContent === 'SpecificationLines' && contents.Master.selectedItem && contents.Master.selectedItem.IsLocked === false && contents.SpecificationLines.selectedItem && contents.SpecificationLines.selectedItem.MaterialId === contents.Master.selectedItem.Id"
+          },
+          "behavior": {
+            "type": "confirm",
+            "commandRef": {
+              "command": "DemoSpecsExApp_DeleteSampleSpecificationSingle",
+              "app": "Material",
+              "fullName": "Demo.Specs.Material.DemoSpecsExApp.POMModel.Commands.Published.DemoSpecsExApp_DeleteSampleSpecificationSingle"
+            },
+            "confirm": "Demo_Specs_DemoSpecsExApp_MaterialSpecsDemo.SpecDeleteConfirm",
+            "fields": [
+              {
+                "name": "Id",
+                "type": "Guid",
+                "label": "Id",
+                "parameterRef": {
+                  "parameter": "Id"
+                },
+                "inputMode": "inputText",
+                "value": {
+                  "expression": "contents['SpecificationLines'].selectedItem.Id"
+                }
+              }
+            ],
+            "onExit": {
+              "refreshAndSelectContents": [
+                {
+                  "content": "SpecificationLines",
+                  "key": "Id"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

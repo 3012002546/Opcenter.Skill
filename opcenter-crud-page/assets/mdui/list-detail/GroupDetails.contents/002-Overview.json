@@ -1,0 +1,166 @@
+{
+  "id": "Overview",
+  "title": "Demo_Catalog_Entries.Overview",
+  "master": false,
+  "multiplicity": "one",
+  "enableMultiSelection": false,
+  "entityRef": {
+    "entity": "EntryGroup",
+    "app": "Catalog",
+    "fullInfo": "Demo.Catalog.Catalog.WTPOMModel.DataModel.EntryGroup"
+  },
+  "query": "$filter=Id eq {{contents['Master'].selectedItem.Id}}",
+  "properties": [
+    {
+      "propertyRef": {
+        "entity": "EntryGroup",
+        "app": "Demo",
+        "property": "NId"
+      },
+      "name": "NId",
+      "type": "String",
+      "label": "Demo_Catalog_Entries.NId",
+      "sortable": true,
+      "searchable": true,
+      "groupable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryGroup",
+        "app": "Demo",
+        "property": "Name"
+      },
+      "name": "Name",
+      "type": "String",
+      "label": "Demo_Catalog_Entries.Name",
+      "sortable": true,
+      "searchable": false,
+      "groupable": true
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryGroup",
+        "app": "Demo",
+        "property": "IsEnabled"
+      },
+      "name": "IsEnabled",
+      "type": "Boolean",
+      "label": "Demo_Catalog_Entries.IsEnabled",
+      "sortable": true,
+      "searchable": false,
+      "groupable": true
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryGroup",
+        "app": "Demo",
+        "property": "Remark"
+      },
+      "name": "Remark",
+      "type": "String",
+      "label": "Demo_Catalog_Entries.Remark",
+      "sortable": true,
+      "searchable": false,
+      "groupable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryGroup",
+        "app": "Demo",
+        "property": "Id"
+      },
+      "name": "Id",
+      "type": "Guid",
+      "label": "Demo_Catalog_Entries.Id",
+      "sortable": false,
+      "searchable": false,
+      "groupable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryGroup",
+        "app": "Demo",
+        "property": "LastUpdatedOn"
+      },
+      "name": "LastUpdatedOn",
+      "type": "DateTimeOffset",
+      "label": "Demo_Catalog_Entries.LastUpdatedOn",
+      "sortable": true,
+      "searchable": false,
+      "groupable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryGroup",
+        "app": "Demo",
+        "property": "IsLocked"
+      },
+      "name": "IsLocked",
+      "type": "Boolean",
+      "label": "Demo_Catalog_Entries.IsLocked",
+      "sortable": false,
+      "searchable": false,
+      "groupable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryGroup",
+        "app": "Demo",
+        "property": "IsFrozen"
+      },
+      "name": "IsFrozen",
+      "type": "Boolean",
+      "label": "Demo_Catalog_Entries.IsFrozen",
+      "sortable": false,
+      "searchable": false,
+      "groupable": false
+    }
+  ],
+  "blueprintSettings": {
+    "gridConfig": {
+      "columnDefs": [
+        {
+          "field": "NId",
+          "displayName": "Demo_Catalog_Entries.NId",
+          "type": "String",
+          "visible": true,
+          "isIndicatorColumn": false
+        },
+        {
+          "field": "Name",
+          "displayName": "Demo_Catalog_Entries.Name",
+          "type": "String",
+          "visible": true,
+          "isIndicatorColumn": false
+        },
+        {
+          "field": "IsEnabled",
+          "displayName": "Demo_Catalog_Entries.IsEnabled",
+          "type": "Boolean",
+          "visible": true,
+          "isIndicatorColumn": false
+        },
+        {
+          "field": "Remark",
+          "displayName": "Demo_Catalog_Entries.Remark",
+          "type": "String",
+          "visible": true,
+          "isIndicatorColumn": false
+        },
+        {
+          "field": "LastUpdatedOn",
+          "displayName": "Demo_Catalog_Entries.LastUpdatedOn",
+          "type": "DateTimeOffset",
+          "visible": true,
+          "isIndicatorColumn": false
+        }
+      ]
+    },
+    "layoutSettings": {
+      "layout": "Horizontal",
+      "columns": 1,
+      "type": "Fixed"
+    }
+  },
+  "actions": []
+}

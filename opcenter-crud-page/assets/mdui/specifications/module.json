@@ -1,0 +1,15 @@
+{
+  "module": {
+    "name": "Demo.Specs.DemoSpecsExApp.MaterialSpecsDemo",
+    "type": "model-driven",
+    "manifestVersion": "02.01.00",
+    "title": "MaterialSpecsDemo",
+    "header": "Demo_Specs_DemoSpecsExApp_MaterialSpecsDemo.Material",
+    "icon": "svg typePartRevision48",
+    "functionalBlock": "Demo.Specs.DemoSpecsExApp",
+    "dependencies": [],
+    "states": [
+      "MaterialSpecs.json"
+    ]
+  }
+}

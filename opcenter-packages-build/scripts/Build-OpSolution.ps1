@@ -21,13 +21,21 @@ param(
     [ValidateSet('Build','Rebuild')][string]$Target = 'Rebuild',
     [string[]]$Include = @(),
     [string[]]$Exclude = @(),
-    [switch]$PublishToEngineering
+    [switch]$PublishToEngineering,
+    [string[]]$PublishTags=@(),
+    [switch]$AllowReplace,
+    [switch]$BackupPackage
 )
 $ErrorActionPreference = 'Stop'
 $config = "$Configuration|$Platform"
-$publish = $PublishToEngineering.IsPresent.ToString().ToLowerInvariant()
+. (Join-Path $PSScriptRoot 'Engineering.ps1')
+if ($PublishTags.Count -and $PublishToEngineering) { throw 'Choose PublishTags or PublishToEngineering, not both.' }
+if ($AllowReplace -and !$PublishToEngineering -and !$PublishTags.Count) { throw 'Replacement requires a publication target.' }
+if ($BackupPackage -and !$AllowReplace) { throw 'BackupPackage requires separate -AllowReplace authorization.' }
+$dataRoot=$env:SITUnifiedSystemData
+if (!$dataRoot) { $dataRoot=Join-Path $env:ProgramData 'Siemens\SimaticIT\Unified' }
 $options = @("/t:$Target", "/p:Configuration=$Configuration", "/p:Platform=$Platform", '/m',
-             "/p:AutoDeployPackage=$publish", '/p:RunDebugRegistry=false', '/nr:false', '/nologo')
+             '/p:RunDebugRegistry=false', '/nr:false', '/nologo')
 $restoreFile = 'Siemens.SimaticIt.ReferenceManager.targets'
 $tasks = @()
 $producers = @{}
@@ -40,7 +48,8 @@ foreach ($file in $Solution) {
     $sln = Get-Item -LiteralPath $file
     $lines = Get-Content -LiteralPath $sln.FullName -Encoding UTF8
     if ($lines.Trim() -notcontains "$config = $config") { throw "Configuration $config missing in $file" }
-    $setup = & (Join-Path $PSScriptRoot 'Test-OpProjectSetup.ps1') -Solution $sln.FullName
+    $setup = & (Join-Path $PSScriptRoot 'Test-OpProjectSetup.ps1') -Solution $sln.FullName -Configuration $Configuration -Platform $Platform
+    $publish=$PublishToEngineering.IsPresent -or $tag -in $PublishTags
     foreach ($issue in $setup.Issues) { Write-Warning "[$tag] $issue" }
     $restoreMode = 'Standalone'
     $restoreOptions = @('/t:RestoreSimaticITUAFPackage',
@@ -56,6 +65,8 @@ foreach ($file in $Solution) {
         Tag=$tag; Path=$sln.FullName; Setup=$setup; Index=$tasks.Count; Sources=@()
         RestoreMode=$restoreMode; RestoreOptions=$restoreOptions; Problems=$problems
         Output=$null; Version=$null; Started=$null; External=@()
+        Publish=$publish; Repo=$null; Name=$null; Kind=$null
+        Arguments=$options+@("/p:AutoDeployPackage=$($publish.ToString().ToLowerInvariant())")
     }
     if ($setup.Installer) {
         $xml = [xml]::new()
@@ -69,6 +80,16 @@ foreach ($file in $Solution) {
         if ($prefix -and $block -and $task.Version) {
             if ($producers.ContainsKey($name)) { throw "Multiple producers for $name" }
             $producers[$name] = $task
+            $task.Name=$name
+            $task.Kind=$xml.SelectSingleNode("//*[local-name()='FunctionalBlockType']").InnerText
+            $folder=switch ($task.Kind) {
+                'Library' { 'FunctionalBlocks' }
+                'Project' { 'Projects' }
+                'ExtendedProject' { 'ExtensionProjects' }
+            }
+            if ($folder -and $name -match '^[\w.-]+$' -and $task.Version -match '^\d+\.\d+\.\d+$') {
+                $task.Repo=[IO.Path]::Combine($dataRoot,'Engineering\Packages',$folder,$name+'V'+$task.Version+'.zip')
+            }
             $dirs = @($props | Where-Object {
                 $_.OutputPath -and ($_.Condition -replace '\s','') -like "*'$($config -replace '\s','')'"
             } | ForEach-Object { $_.OutputPath })
@@ -78,16 +99,16 @@ foreach ($file in $Solution) {
             }
         }
     }
+    if ($publish -and (!$task.Repo -or !$task.Output)) { throw "Cannot verify publication target for $tag" }
     $tasks += $task
 }
 if (!$tasks.Count) { throw 'No selected solutions.' }
-foreach ($tag in $Include) {
-    if ($tag -notin $tasks.Tag) { throw "Unknown Include tag: $tag" }
+foreach ($tag in ($Include+$PublishTags)) {
+    if ($tag -notin $tasks.Tag) { throw "Unknown or excluded solution tag: $tag" }
 }
 
 # Match the selected producers to consumers by manifest name, never by short tag.
-$dataRoot = $env:SITUnifiedSystemData
-if (!$dataRoot) { $dataRoot = Join-Path $env:ProgramData 'Siemens\SimaticIT\Unified' }
+# Use the same Engineering root for producers and consumers.
 foreach ($task in $tasks) {
     $manifest = Join-Path ([IO.Path]::GetDirectoryName($task.Path)) 'packages.reference'
     if (![IO.File]::Exists($manifest)) {
@@ -113,20 +134,25 @@ foreach ($task in $tasks) {
         $folder = if ($ref['type'].InnerText -eq 'Library') { 'FunctionalBlocks' } else { 'Projects' }
         $repoZip = [IO.Path]::Combine($dataRoot, 'Engineering\Packages', $folder, $name + 'V' + $source.Version + '.zip')
         $task.Sources += [pscustomobject]@{ Producer=$source; RepoZip=$repoZip }
-        if (!$PublishToEngineering) { Write-Warning "[$($task.Tag)] Publishing disabled. Engineering must already match $($source.Tag)." }
+        if (!$source.Publish) { Write-Warning "[$($task.Tag)] Publishing disabled. Engineering must already match $($source.Tag)." }
     }
 }
 if ($PlanOnly) {
     foreach ($task in $tasks) {
         [pscustomobject]@{
             Step=$task.Index+1; Tag=$task.Tag; VS=$VSVersion; Kind=$task.Setup.Kind
+            PackageName=$task.Name; PackageVersion=$task.Version; PackageKind=$task.Kind
             Upstream=@($task.Sources | ForEach-Object { $_.Producer.Tag })
             ExternalPackages=$task.External
             RestoreMode=$task.RestoreMode; RestoreProblems=$task.Problems
             RestoreProject=$restoreFile; RestoreArguments=$task.RestoreOptions
             BeforeBuildRefresh=$task.Setup.NativeRestore
             NativeRestore=$task.Setup.NativeRestore; Issues=$task.Setup.Issues
-            Solution=$task.Path; Arguments=$options; ExpectedZip=$task.Output
+            Solution=$task.Path; Arguments=$task.Arguments; ExpectedZip=$task.Output
+            CopyToEngineering=$task.Setup.CopyToEngineering; EffectiveAutoDeployPackage=$task.Publish
+            EngineeringZip=$task.Repo; TargetExists=[bool]($task.Repo -and [IO.File]::Exists($task.Repo))
+            WouldReplace=[bool]($task.Publish -and [IO.File]::Exists($task.Repo))
+            BackupRequested=[bool]($task.Publish -and $BackupPackage)
         }
     }
     return
@@ -134,6 +160,7 @@ if ($PlanOnly) {
 
 foreach ($task in $tasks) {
     if ($task.Problems.Count) { throw "[$($task.Tag)] $($task.Problems -join ' ')" }
+    if ($task.Publish -and [IO.File]::Exists($task.Repo) -and !$AllowReplace) { throw "Existing package requires -AllowReplace: $($task.Repo)" }
 }
 $major = if ($VSVersion -eq '2017') { 15 } else { 17 }
 if (!$MSBuildPath) { $MSBuildPath = $env:msbuild }
@@ -184,9 +211,25 @@ foreach ($task in $tasks) {
         throw "Restore Packages failed for $($task.Tag) with exit code $restoreCode. Solution build skipped."
     }
     Write-Output "[$($task.Tag)] Restore Packages succeeded. Starting $Target (BeforeBuild refresh configured: $($task.Setup.NativeRestore))."
+    $backup=$null
+    if ($task.Publish) {
+        $backup=Backup-OpPackage -Path $task.Repo -AllowReplace:$AllowReplace -BackupPackage:$BackupPackage
+        if ($backup) { Write-Output "Verified backup: $backup" }
+    }
     $task.Started = [DateTime]::UtcNow
-    & $engine.FullName $task.Path @options
+    $buildOptions=$task.Arguments
+    & $engine.FullName $task.Path @buildOptions
     $code = $LASTEXITCODE
-    [pscustomobject]@{ Tag=$task.Tag; RestoreExitCode=$restoreCode; Success=($code -eq 0); ExitCode=$code; Duration=([DateTime]::UtcNow - $task.Started) }
     if ($code -ne 0) { throw "MSBuild failed for $($task.Tag) with exit code $code." }
+    $hash=$null
+    $repo=if ($task.Publish) { $task.Repo } else { $null }
+    if ($task.Output) {
+        $artifact=Get-Item -LiteralPath $task.Output
+        if ($Target -eq 'Rebuild' -and $artifact.LastWriteTimeUtc -lt $task.Started) { throw "Stale ZIP: $artifact" }
+        $hash=Test-OpArtifact $task.Output $task.Name $task.Version $task.Kind $repo
+    } else { Write-Warning "Cannot infer ZIP for $($task.Tag). Verify it manually." }
+    [pscustomobject]@{ Tag=$task.Tag; RestoreExitCode=$restoreCode; Success=$true; ExitCode=$code
+        Duration=([DateTime]::UtcNow - $task.Started); Zip=$task.Output; SHA256=$hash
+        ProjectCopySetting=$task.Setup.CopyToEngineering.Stored; EffectiveAutoDeployPackage=$task.Publish
+        EngineeringVerified=[bool]($repo -and $hash); EngineeringZip=$repo; Backup=$backup; ServerDeployed=$false }
 }

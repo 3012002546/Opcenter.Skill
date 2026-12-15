@@ -1,0 +1,139 @@
+{
+  "functionalBlock": "Example.CatalogApp",
+  "appName": "CatalogApp",
+  "serviceUrl": "/sit-svc/Application/CatalogApp/odata",
+  "module": "Entries",
+  "entity": "CatalogEntry",
+  "commands": {
+    "create": "RegisterEntry",
+    "update": "ModifyEntry",
+    "delete": "DisableEntry"
+  },
+  "search": "EntryKey",
+  "reason": "ChangeNote",
+  "enabled": "Active",
+  "version": {
+    "field": "LastUpdatedOn",
+    "parameter": "OriginalTime",
+    "prefix": ""
+  },
+  "labels": {
+    "Title": [
+      "条目管理",
+      "Catalog entries"
+    ],
+    "Add": [
+      "新增",
+      "Add"
+    ],
+    "Edit": [
+      "编辑",
+      "Edit"
+    ],
+    "View": [
+      "详情",
+      "View"
+    ],
+    "Delete": [
+      "停用",
+      "Disable"
+    ],
+    "Cancel": [
+      "取消",
+      "Cancel"
+    ],
+    "Save": [
+      "保存",
+      "Save"
+    ],
+    "Close": [
+      "关闭",
+      "Close"
+    ],
+    "Retry": [
+      "重新查询",
+      "Read again"
+    ],
+    "Search": [
+      "搜索条目编号",
+      "Find entry key"
+    ],
+    "Confirm": [
+      "确认停用并保留条目",
+      "Disable and retain the entry"
+    ],
+    "Invalid": [
+      "请检查输入和操作原因",
+      "Check the inputs and reason"
+    ],
+    "ReadError": [
+      "无法读取唯一匹配的记录",
+      "Could not read a unique matching record"
+    ],
+    "Stale": [
+      "缺少版本或当前记录不可修改，请刷新",
+      "Missing version or record cannot be changed. Refresh."
+    ],
+    "Unknown": [
+      "提交结果未确认，请查询核对",
+      "Write outcome unknown. Read again to check."
+    ],
+    "Pending": [
+      "已提交，回读未确认，请仅重试查询",
+      "Submitted. Retry the read only."
+    ],
+    "Success": [
+      "已保存",
+      "Saved"
+    ],
+    "Check": [
+      "请核对当前记录",
+      "Check the current record"
+    ]
+  },
+  "fields": [
+    {
+      "name": "EntryKey",
+      "zh": "条目编号",
+      "en": "Entry key",
+      "widget": "text",
+      "required": true,
+      "width": 155
+    },
+    {
+      "name": "Caption",
+      "zh": "条目名称",
+      "en": "Caption",
+      "widget": "text",
+      "required": true,
+      "width": 190
+    },
+    {
+      "name": "Active",
+      "zh": "启用标记",
+      "en": "Enabled",
+      "widget": "select",
+      "required": true,
+      "width": 100,
+      "choices": [
+        [
+          true,
+          "启用",
+          "Enabled"
+        ],
+        [
+          false,
+          "停用",
+          "Disabled"
+        ]
+      ]
+    },
+    {
+      "name": "ChangeNote",
+      "zh": "操作原因",
+      "en": "Reason",
+      "widget": "textarea",
+      "required": true
+    }
+  ]
+}

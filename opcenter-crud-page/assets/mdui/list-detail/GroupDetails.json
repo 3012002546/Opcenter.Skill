@@ -1,0 +1,26 @@
+{
+  "id": "home.Demo_Catalog_Entries_GroupDetails",
+  "appName": "Catalog",
+  "appPrefix": "Demo.",
+  "urlPrefix": "Demo_Catalog_Entries_GroupDetails",
+  "title": "Group",
+  "header": "Demo_Catalog_Entries.GroupDetails",
+  "layoutTemplate": "masterDetails",
+  "activeContent": "",
+  "params": [],
+  "autoGenerate": true,
+  "securable": true,
+  "contents": {
+    "Master": {
+      "$contentFile": "GroupDetails.contents/001-Master.json"
+    },
+    "Overview": {
+      "$contentFile": "GroupDetails.contents/002-Overview.json"
+    },
+    "Items": {
+      "$contentFile": "GroupDetails.contents/003-Items.json"
+    }
+  },
+  "display": false,
+  "icon": "svg cmdParameterGroup24"
+}

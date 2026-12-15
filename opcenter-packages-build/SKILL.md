@@ -1,9 +1,42 @@
 ---
 name: opcenter-packages-build
-description: 用于 Siemens Opcenter EX FN/PR（OP2307）Project Studio 手动建项后的初始化、按需安装引用包和 VS / MSBuild 编译。初始化只修复项目依赖并配置 BeforeBuild 自动刷新。仅安装用户指定的包。每个解决方案编译前单独执行一次 Restore Packages，保留模型的 BeforeBuild 刷新。支持 FunctionalBlock.Library、App、EApp。
+description: 用于 Siemens Opcenter EX FN/PR 的 Library、App、EApp 初始化、依赖修复、安装、Restore、编译、检查 Copy to Engineering Target Folder 和发布。用户说“部署到 OP”“发布到 OP”“更新 OP Solution”时，按依赖顺序完成构建、重载、打包、停服、部署、更新数据库和启动。
 ---
 
-# OP 手动建项后的初始化与编译
+# OP 工程初始化、编译与发布
+
+## “部署到 OP”的默认入口
+
+**新增菜单或 Model-Driven 模块。** 先查[正式 UI 关联和异常恢复](references/ui-release.md)。明确工厂、UI 应用短名、模块全名和可见入口 Screen 后，按 App 标签配置 `uiModules`。在应用刷新后、打包前核实关联，仅补缺项。未配置时保留原流程，单独报告正式菜单未验证。数据库步骤异常时先停，核对本次事件和状态。不要根据退出码直接启动、重发或自动回收应用池。
+
+**固定入口。** 在管理机一次安装 scripts，按[站点配置与 SSH 用法](references/publish.md)设置工程根目录和发布清单。日常从 scripts 目录用 `.\Update-OpSolution.ps1 -App $appName` 预览，明确部署后加 `-Apply`。已授权同版覆盖才另加 `-AllowReplace`。单个应用传 `-App $appName`，指定多个应用传 `-Include $appNames` 字符串数组。根据本次请求取值，禁止硬编码项目名、按前缀批量匹配或找不到时退回全量。新应用只在站点清单登记相对路径，不改脚本。仅首次安装或文件有变化时同步脚本。通过 SSH 直接复用入口，不为每项检查临时生成或上传 ps1。简单查询直接执行。确实需要临时文件时使用 [OpSite.ps1](scripts/OpSite.ps1) 的 Invoke-OpTemporaryScript，完成或失败都清理本次文件。
+
+**预检与验收。** 入口自动执行 [Test-OpEnvironment.ps1](scripts/Test-OpEnvironment.ps1) 和 [Test-OpDeployment.ps1](scripts/Test-OpDeployment.ps1)。预检确认管理机、活动 Solution 与已配置的服务和注册信息。启动后复查配置的 HTTP、数据库列等。验收失败且 Applied=true 时仅复查，不自动重发。未配置的检查、真实业务访问和运行版本单独报告。
+
+**发布默认不备份。** 仅按用户本次明确要求的范围备份。单 App、多包、全流程发布、同版覆盖、实体变更和 updatedb 都不自动备份旧 ZIP、Solution 或数据库，也不例行询问是否备份。完整备份必须由用户明确提出，按本次指定清单单独调用 [Backup-OpSolution.ps1](scripts/Backup-OpSolution.ps1)。沿用发布范围时不要沿用以前的备份授权。无需提供恢复点。保留现有备份。
+
+**通用规则：** 开发完成后说“部署到 OP”“发布到 OP”“把这次改动部署上去”时，走 [Update-OpSolution.ps1](scripts/Update-OpSolution.ps1) 的完整流程。先读 [执行与验收](references/publish.md)，按当前任务、现有配置和引用关系确定管理机、活动 Solution、改动的包和消费 App。只在缺少必要信息、范围冲突或无法确认目标时补问。不要默认发布示例的全部项目。
+
+| 发布请求 | 选择方式 | 应用刷新与后续操作 |
+| --- | --- | --- |
+| “发布 SampleApp 到 OP”或当前上下文只涉及一个 App | `-App SampleApp` | 只编译复制该 App，只 reloadapp 一次，随后执行完整的五个公共步骤 |
+| “部署 SampleExtension” | `-App SampleExtension` | 只编译复制该扩展，只 reloadextensionapp 一次，随后执行完整的五个公共步骤 |
+| “把这次改的库和指定应用部署到 OP” | `-Include` 列出本次相关工程 | 只刷新选中的应用，公共步骤合并执行一次 |
+| “全流程发布 / 全量发布所有包” | `-Full` | 按目标清单处理全部工程，先刷新扩展再刷新各 App，公共步骤合并执行一次 |
+| “只刷新某个 App，刷新完就停” | 单应用脚本的 Reload | 到刷新为止。只有明确要求仅重载时才这样做 |
+
+**通用规则：** 单个 App 发布仍需打包、停服、部署、更新数据库和启动。范围只影响编译复制和应用刷新。仅明确要求全量时才选择所有包。没有目标或上下文涉及多个不确定的 App 时，先确定范围，不推断为全量。
+
+1. **编译并复制。** 按清单依次处理 Library → App → 扩展 App。每个工程独立 Restore、Rebuild，核验 Installer ZIP 与 Engineering 一致，再处理下一个。已在本次任务完成并核验的同批包可用真实哈希复用，避免重复编译。只有代码完成时仍须编译。
+2. **刷新已注册应用。** 进入 SITUnifiedVSToolingPlatformBin。SITUASolutionConf 按清单先 reloadextensionapp，再 reloadapp。使用应用全名，Library 不单独 reload。按已选择的普通 App 复查站点声明的 UI 关联，已有正确入口时跳过，缺少关联才运行精确的 adduimodules。菜单异常或新增范围不符时停在打包前。
+3. **整套发布。** 所有刷新成功后仅执行一次 buildsolutionpackage，再由 SITUASolutionAdmin 串行执行 stop → deploy → updatedb → start，每步 timeout 为 3600 秒。不得按 App 重复停服、跳过 updatedb 或在复制到 Engineering 后结束。Include 和 Exclude 只筛包，整套发布作用于当前 Solution。
+4. **验证。** 任一步失败立即停止，记录错误、未执行阶段和当前服务状态。启动后核对主机、版本和业务访问。只编译、只刷新、只生成包、明确不部署时遵守用户限定，不扩大操作范围。
+
+## 每次先区分工程勾选、本次复制和运行环境发布
+
+1. 初始化、检查、构建前读取 Installer 的 Copy to Engineering Target Folder，输出 `CopyToEngineering.Stored`。同时报告选定配置、平台、MSBuild 求值及本次覆盖参数。缺失、未知、未勾选应分别说明。仅初始化时沿用原勾选状态，完成依赖和 BeforeBuild 修复后回报。用户要求持久勾选时使用 `-EngineeringCopy Enable`，明确要求取消时使用 Disable。
+2. 普通编译固定覆盖为 false。仅本次复制可以单独指定 `-PublishTags`，避免把下游 App 一同发布。核对目标全名、版本、类型与 ZIP 哈希。发布前必须阅读[执行与验收](references/publish.md)。脚本互相引用，首次安装时整目录复制 scripts，包含 [Engineering.ps1](scripts/Engineering.ps1)。
+3. “公开实体、发布 Command”属于 App 的 POM 修改。“发布到 Engineering”是写共享包库。“部署到 OP”按上节执行。用户明确限定为只重载、只打包或旧版定向流程时才使用 [Publish-OpApplication.ps1](scripts/Publish-OpApplication.ps1)。不要从编译、Skill 验证或新增引用推断停服、更新数据库或部署授权。
 
 用户在 Visual Studio / Project Studio 中手动创建项目。技能从已有的 `.sln` 开始。根据本次请求选择操作，只执行用户要求的部分。
 
@@ -20,6 +53,9 @@ description: 用于 Siemens Opcenter EX FN/PR（OP2307）Project Studio 手动�
 | “编译这个解决方案” | 先单独执行一次 Restore Packages，成功后再编译并核对产物。保留模型的 BeforeBuild 自动刷新。缺包时报告，不新增或升级引用 |
 | “只检查”或“推演一下” | 修复预览省略 `-Apply`，编译推演指定 `-PlanOnly`。不写工程、不恢复、不编译 |
 | “只恢复已引用的包” | 仅执行独立恢复，保留清单和版本 |
+| “发布到 Engineering” | 先检查目标和覆盖范围，再按指定包复制并验证。已有同名同版包需要明确的替换授权。覆盖授权不包含备份 |
+| “部署到 OP / 发布 OP Solution” | 使用 Update-OpSolution。指定单个 App 用 -App，仅全流程发布用 -Full。两者都要打包、停服、部署、更新数据库、启动并验收 |
+| “只重载应用 / 只生成解决方案包” | 单应用使用 Publish-OpApplication 的 Reload 或 BuildPackage，止于指定阶段 |
 
 同时要求多项操作时，先完成请求中的初始化，再处理明确指定的包，最后按需编译。未提安装时直接跳过，不询问要装什么，也不从其他工程、包库或缺失 DLL 猜测包名。原生恢复以 `packages.reference` 的登记项和版本为依据，由 Siemens 解析所需依赖。
 
@@ -30,7 +66,7 @@ description: 用于 Siemens Opcenter EX FN/PR（OP2307）Project Studio 手动�
 [修复脚本](scripts/Repair-OpProjectSetup.ps1) 每次处理一个解决方案，同时检查项目依赖和模型刷新配置。默认只返回计划，查看 `Changes` 和 `Files` 确定影响范围。
 
 ```powershell
-$root = 'C:\Example\OP'
+$root = $codeRoot  # 已核实的工程根目录
 $solution = Join-Path $root 'FunctionalBlocks\SampleLibrary\SampleLibrary.sln'
 $repair = '.\scripts\Repair-OpProjectSetup.ps1'
 $preview = & $repair -Solution $solution
@@ -107,10 +143,10 @@ OP2307 的 VS 菜单 Restore Packages 通过 `OnRestore` 调用 `ReferenceResolv
 
 ### 仅恢复已有包或使用离线包库
 
-以下 PowerShell 脚本按清单提取 ZIP，适合单独补齐缓存或使用离线包库。编译流程中已包含独立的原生恢复，无需额外运行本例。使用 Windows PowerShell 5.1 或更新版本。自定义包源时，在两条恢复命令上都追加 `-Repository 'C:\Example\OfflinePackages'`，并替换为实际包库路径。省略时查工程站默认包库。
+以下 PowerShell 脚本按清单提取 ZIP，适合单独补齐缓存或使用离线包库。编译流程中已包含独立的原生恢复，无需额外运行本例。使用 Windows PowerShell 5.1 或更新版本。自定义包源时，在两条恢复命令上都追加 `-Repository $offlineRepository`，并替换为实际包库路径。省略时查工程站默认包库。
 
 ```powershell
-$root = 'C:\Example\OP'
+$root = $codeRoot  # 已核实的工程根目录
 $solution = Join-Path $root 'ExtensionProjects\SampleExtension\SampleExtension.sln'
 powershell.exe -NoProfile -File .\scripts\Restore-OpPackages.ps1 -Solution $solution -CheckOnly
 if ($LASTEXITCODE -ne 0) { throw 'Package preflight failed' }
@@ -129,7 +165,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
 按清单中的包全名和版本确定依赖顺序，将上游解决方案排在使用它的下游解决方案之前。下例假设 App 引用 Library，EApp 扩展该 App。只列出本次要处理的解决方案。批量传参用 PowerShell 调用运算符 `&`。单工程可直接传 `-Solution $solution`。
 
 ```powershell
-$root = 'C:\Example\OP'
+$root = $codeRoot  # 已核实的工程根目录
 $solutions = @(
     (Join-Path $root 'FunctionalBlocks\SampleLibrary\SampleLibrary.sln')
     (Join-Path $root 'Projects\SampleApp\SampleApp.sln')
@@ -143,7 +179,7 @@ $plan | ForEach-Object { $_.ExternalPackages } | Sort-Object -Unique
 
 - [编译脚本](scripts/Build-OpSolution.ps1) 默认 VS 2017、`Rebuild`、`Debug`、`Any CPU`。按需指定 `-VSVersion 2022`、`-Target Build` 或 `-Configuration Release`。按 `-MSBuildPath`、环境变量 `msbuild`、`vswhere` 顺序找配套工具。解决方案按传入顺序串行，单个解决方案内用 `/m`。`-Include`、`-Exclude` 按解决方案文件名去扩展名匹配，忽略大小写，Include 优先。筛选不会自动带入上游。
 - `-PlanOnly` 仅读取工程和清单。`Upstream` 为本批次的生产者，`ExternalPackages` 需从库中取得。发现顺序反转或同名版本冲突即停止。`-CheckOnly` 进一步检查工具链和当前包库，不会生成上游 ZIP。实际构建时每个解决方案开工前单独检查原生恢复所需的包。缺少依赖边等静态问题会警告，先核实再执行。
-- 单独编译用 `& $build -Solution $solution`。默认关闭 `AutoDeployPackage` 和 `RunDebugRegistry`。用户明确允许写入 Engineering 后，先核对目标及可能覆盖的同名包，再用 `& $build -Solution $solutions -PublishToEngineering`，这会为所选工程传入 `AutoDeployPackage=true`。需要保护旧包时先备份。下游开始前核对上游 Installer 产物与库内 ZIP 哈希，Rebuild 时还核对文件时间。若库内仍是旧版或输出目录无法推断，停止并报告。自定义 OutputPath 和属性表达式需单独核对。
+- 单独编译用 `& $build -Solution $solution`。默认关闭 AutoDeployPackage 和 RunDebugRegistry。只给指定包写入权限时使用 -PublishTags。仅在全部所选工程都要复制时使用 -PublishToEngineering。已存在的同版包默认阻断，获准覆盖后加 -AllowReplace 。仅在用户还明确要求备份本次覆盖的全部旧 ZIP 时追加 -BackupPackage 并核验备份路径和哈希。脚本验证每个发布目标的 Manifest、SHA-256 与 Rebuild 时间，再允许下游恢复。自定义 OutputPath、属性表达式、多包及扩展包的实际目录需核对。
 - 任一编译失败即停，报告 Tag、耗时、退出码、首个错误和未执行项。核对 Installer `.iproj` 的 `OutputPath`、`FunctionalBlockPrefix`、`FunctionalBlockName`、`FunctionalBlockVersion`，确认 `<前缀>.<名称>V<版本>.zip` 的 Manifest、时间或哈希。区分本次新生成、增量沿用、缺失。分别说明安装、恢复、编译、包库更新的实际结果。
 
-服务端应用刷新属于部署操作。Projects 使用 `reloadapp`，ExtensionProjects 使用 `reloadextensionapp`，均需指定应用全名。部署流程还可能涉及生成解决方案包、停服、部署、更新数据库和启动服务。编译脚本不调用这些命令。只有用户明确要求部署时才另行核对环境、应用全名、任务范围和恢复方案。
+[编译脚本](scripts/Build-OpSolution.ps1) 只负责构建和按范围复制。完整部署从上文的 Update-OpSolution 进入，它会统一调用编译脚本。每个选中工程只构建一次。

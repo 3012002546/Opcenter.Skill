@@ -1,0 +1,44 @@
+{
+  "WriteType": "Example.MasterData.EquipmentLibrary.MSModel.DataModel.ITestEquipment",
+  "PublicType": "Example.EquipmentApp.EquipmentApp.POMModel.DataModel.ReadingModel.TestEquipment",
+  "EntitySet": "TestEquipment",
+  "BusinessFields": [
+    "Code",
+    "Name",
+    "Category",
+    "Model",
+    "Manufacturer",
+    "Location",
+    "PurchasePrice",
+    "PurchaseDate",
+    "MaintenanceInterval",
+    "LastMaintenanceTime",
+    "Status",
+    "IsEnabled",
+    "Remark"
+  ],
+  "Create": "CreateTestEquipment",
+  "Update": "UpdateTestEquipment",
+  "Delete": "DeleteTestEquipment",
+  "UpdateAdditionalInputs": [
+    "Id",
+    "ExpectedVersion",
+    "Reason"
+  ],
+  "DeleteInputs": [
+    "Id",
+    "ExpectedVersion",
+    "Reason"
+  ],
+  "CreateAdditionalInputs": [
+    "Reason"
+  ],
+  "DeleteEffect": {
+    "IsEnabled": false
+  },
+  "Concurrency": {
+    "Read": "LastUpdatedOn",
+    "Write": "ExpectedVersion",
+    "Prefix": "t:"
+  }
+}

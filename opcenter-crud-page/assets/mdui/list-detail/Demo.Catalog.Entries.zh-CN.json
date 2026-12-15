@@ -1,0 +1,30 @@
+{
+  "Demo_Catalog_Entries": {
+    "Title": "通用配置",
+    "Master": "配置组",
+    "Items": "配置明细",
+    "NId": "编码",
+    "Name": "名称",
+    "Remark": "备注",
+    "IsEnabled": "启用",
+    "ValueType": "值类型",
+    "SortOrder": "排序",
+    "ItemValue": "项目值",
+    "Reason": "操作原因",
+    "Id": "标识",
+    "GroupId": "所属组",
+    "Group_Id": "所属组",
+    "LastUpdatedOn": "上次更新",
+    "IsLocked": "锁定",
+    "IsFrozen": "冻结",
+    "CreateEntryGroup": "新增配置组",
+    "UpdateEntryGroup": "修改配置组",
+    "DeleteEntryGroup": "删除配置组",
+    "CreateEntryItem": "新增配置明细",
+    "UpdateEntryItem": "修改配置明细",
+    "DeleteEntryItem": "删除配置明细",
+    "OpenGroup": "打开配置组",
+    "GroupDetails": "配置组",
+    "Overview": "概览"
+  }
+}

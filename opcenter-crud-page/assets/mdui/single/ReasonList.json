@@ -1,0 +1,331 @@
+{
+  "appName": "ReasonApp",
+  "appPrefix": "Demo.",
+  "id": "home.Demo_ReasonApp_ReasonListMD_ReasonList",
+  "urlPrefix": "ReasonList",
+  "title": "ReasonList",
+  "header": "Demo_ReasonApp_ReasonModule.ListTitle",
+  "layoutTemplate": "singleEntity",
+  "activeContent": "Reasons",
+  "securable": true,
+  "params": [],
+  "autoGenerate": true,
+  "contents": {
+    "Reasons": {
+      "id": "Reasons",
+      "title": "Demo_ReasonApp_ReasonModule.ListTitle",
+      "master": true,
+      "multiplicity": "many",
+      "enableMultiSelection": false,
+      "entityRef": {
+        "app": "ReasonApp",
+        "entity": "Reason",
+        "fullInfo": "Demo.ReasonApp.ReasonApp.POMModel.DataModel.Reason"
+      },
+      "query": "",
+      "properties": [
+        {
+          "name": "Id",
+          "type": "Guid",
+          "label": "Demo_ReasonApp_ReasonModule.Id",
+          "propertyRef": {
+            "app": "Demo",
+            "entity": "Reason",
+            "property": "Id"
+          },
+          "sortable": false,
+          "searchable": false
+        },
+        {
+          "name": "NId",
+          "type": "String",
+          "label": "Demo_ReasonApp_ReasonModule.NId",
+          "propertyRef": {
+            "app": "Demo",
+            "entity": "Reason",
+            "property": "NId"
+          },
+          "sortable": true,
+          "searchable": true
+        },
+        {
+          "name": "Name",
+          "type": "String",
+          "label": "Demo_ReasonApp_ReasonModule.Name",
+          "propertyRef": {
+            "app": "Demo",
+            "entity": "Reason",
+            "property": "Name"
+          },
+          "sortable": false,
+          "searchable": false
+        }
+      ],
+      "blueprintSettings": {
+        "viewMode": "g",
+        "viewOptions": "g",
+        "tileConfig": {
+          "titleField": "NId",
+          "propertyFields": [],
+          "commands": [],
+          "indicators": []
+        },
+        "gridConfig": {
+          "commands": [],
+          "columnDefs": [
+            {
+              "field": "NId",
+              "type": "String",
+              "displayName": "Demo_ReasonApp_ReasonModule.NId"
+            },
+            {
+              "field": "Name",
+              "type": "String",
+              "displayName": "Demo_ReasonApp_ReasonModule.Name"
+            }
+          ]
+        },
+        "filterBarOptions": "sqf",
+        "filterEnabled": true,
+        "filterOptions": {
+          "showDefaultClause": true,
+          "showMatchCase": false,
+          "groupEnabled": false
+        },
+        "filterFields": [
+          {
+            "field": "Name",
+            "displayName": "Demo_ReasonApp_ReasonModule.Name",
+            "type": "string",
+            "widget": "sit-text",
+            "default": true,
+            "allowedCompareOperators": [],
+            "dataSource": {},
+            "entityPickerConfig": {},
+            "validation": {}
+          }
+        ],
+        "defaultSortingField": "NId",
+        "sortingDirection": "asc",
+        "serverSidePagination": true,
+        "enablePaging": true,
+        "pagingOptions": {
+          "pageSizes": [
+            10,
+            25,
+            50
+          ],
+          "pageSize": 25,
+          "currentPage": 1
+        }
+      },
+      "actions": [
+        {
+          "id": "Add",
+          "main": true,
+          "icon": "svg cmdAdd24",
+          "params": {},
+          "title": "Demo_ReasonApp_ReasonModule.Add",
+          "tooltip": "Demo_ReasonApp_ReasonModule.AddTip",
+          "behavior": {
+            "type": "command",
+            "commandRef": {
+              "app": "ReasonApp",
+              "command": "AddReason",
+              "fullName": "Demo.ReasonApp.ReasonApp.POMModel.Commands.Published.AddReason"
+            },
+            "entityRef": {
+              "app": "ReasonApp",
+              "entity": "Reason",
+              "fullInfo": "Demo.ReasonApp.ReasonApp.POMModel.DataModel.Reason"
+            },
+            "query": "",
+            "displayMode": "sidePanel",
+            "sidePanelProperties": {
+              "mode": "modal",
+              "size": "large",
+              "position": "right",
+              "autoClose": false
+            },
+            "panelTitle": "Demo_ReasonApp_ReasonModule.Add",
+            "shortTitle": "Demo_ReasonApp_ReasonModule.Save",
+            "cancelTitle": "Demo_ReasonApp_ReasonModule.Cancel",
+            "disableWhen": {
+              "expression": ""
+            },
+            "fields": [
+              {
+                "name": "NId",
+                "type": "String",
+                "label": "Demo_ReasonApp_ReasonModule.NId",
+                "parameterRef": {
+                  "parameter": "NId"
+                },
+                "inputMode": "inputText",
+                "validation": {
+                  "required": true
+                }
+              },
+              {
+                "name": "Name",
+                "type": "String",
+                "label": "Demo_ReasonApp_ReasonModule.Name",
+                "parameterRef": {
+                  "parameter": "Name"
+                },
+                "inputMode": "inputText",
+                "validation": {
+                  "required": true
+                }
+              }
+            ],
+            "onExit": {
+              "refreshAndSelectContents": [
+                {
+                  "content": "Reasons",
+                  "key": "Id"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "Edit",
+          "main": false,
+          "icon": "svg cmdEdit24",
+          "params": {},
+          "title": "Demo_ReasonApp_ReasonModule.Edit",
+          "tooltip": "Demo_ReasonApp_ReasonModule.EditTip",
+          "show": {
+            "expression": "contents.Reasons.selectedItem"
+          },
+          "behavior": {
+            "type": "command",
+            "commandRef": {
+              "app": "ReasonApp",
+              "command": "EditReason",
+              "fullName": "Demo.ReasonApp.ReasonApp.POMModel.Commands.Published.EditReason"
+            },
+            "entityRef": {
+              "app": "ReasonApp",
+              "entity": "Reason",
+              "fullInfo": "Demo.ReasonApp.ReasonApp.POMModel.DataModel.Reason"
+            },
+            "query": "",
+            "displayMode": "sidePanel",
+            "sidePanelProperties": {
+              "mode": "modal",
+              "size": "large",
+              "position": "right",
+              "autoClose": false
+            },
+            "panelTitle": "Demo_ReasonApp_ReasonModule.Edit",
+            "panelTitleField": "NId",
+            "shortTitle": "Demo_ReasonApp_ReasonModule.Save",
+            "cancelTitle": "Demo_ReasonApp_ReasonModule.Cancel",
+            "disableWhen": {
+              "expression": ""
+            },
+            "fields": [
+              {
+                "name": "Id",
+                "type": "Guid",
+                "label": "Demo_ReasonApp_ReasonModule.Id",
+                "parameterRef": {
+                  "parameter": "Id"
+                },
+                "hidden": true,
+                "inputMode": "inputText",
+                "default": {
+                  "expression": "contents.Reasons.selectedItem.Id"
+                }
+              },
+              {
+                "name": "NId",
+                "type": "String",
+                "label": "Demo_ReasonApp_ReasonModule.NId",
+                "parameterRef": {
+                  "parameter": ""
+                },
+                "readOnly": true,
+                "inputMode": "inputText",
+                "default": {
+                  "expression": "contents.Reasons.selectedItem.NId"
+                }
+              },
+              {
+                "name": "Name",
+                "type": "String",
+                "label": "Demo_ReasonApp_ReasonModule.Name",
+                "parameterRef": {
+                  "parameter": "Name"
+                },
+                "hidden": false,
+                "readOnly": false,
+                "inputMode": "inputText",
+                "validation": {
+                  "required": true
+                },
+                "default": {
+                  "expression": "contents.Reasons.selectedItem.Name"
+                }
+              }
+            ],
+            "onExit": {
+              "refreshAndSelectContents": [
+                {
+                  "content": "Reasons",
+                  "key": "Id"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "Delete",
+          "main": false,
+          "icon": "svg cmdDelete24",
+          "params": {},
+          "title": "Demo_ReasonApp_ReasonModule.Delete",
+          "show": {
+            "expression": "contents.Reasons.selectedItem"
+          },
+          "behavior": {
+            "type": "confirm",
+            "commandRef": {
+              "app": "ReasonApp",
+              "command": "RemoveReason",
+              "fullName": "Demo.ReasonApp.ReasonApp.POMModel.Commands.Published.RemoveReason"
+            },
+            "confirmTitle": "Demo_ReasonApp_ReasonModule.Delete",
+            "confirm": "Demo_ReasonApp_ReasonModule.ConfirmDelete",
+            "confirmYes": "Demo_ReasonApp_ReasonModule.Delete",
+            "confirmNo": "Demo_ReasonApp_ReasonModule.Cancel",
+            "fields": [
+              {
+                "name": "Id",
+                "type": "Guid",
+                "label": "Demo_ReasonApp_ReasonModule.Id",
+                "parameterRef": {
+                  "parameter": "Id"
+                },
+                "inputMode": "inputText",
+                "value": {
+                  "expression": "contents.Reasons.selectedItem.Id"
+                }
+              }
+            ],
+            "onExit": {
+              "refreshAndSelectContents": [
+                {
+                  "content": "Reasons",
+                  "key": "Id"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

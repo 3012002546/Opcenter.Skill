@@ -9,7 +9,7 @@
 | 你现在要做的事 | 从这里开始 | 应拿到的结果 |
 |---|---|---|
 | 接手旧包，查某个按钮调了什么、同名实体来自哪里 | [opcenter-extract-contracts](opcenter-extract-contracts/SKILL.md) | App 入口、源模型、入参和响应、实现位置、未解析引用清单 |
-| 新增实体、Facet、增删改命令、读取函数或复合命令 | [opcenter-crud-backend](opcenter-crud-backend/SKILL.md) | 模型声明、Handler 文件对、工程接入、App 公开契约和调用报文 |
+| 新增实体、Facet、命令、读取函数，或给已有命令加预检查、后置动作 | [opcenter-crud-backend](opcenter-crud-backend/SKILL.md) | 模型声明、Handler 文件对、工程接入、App 公开契约和扩展生效条件 |
 | 做独立管理页、给宿主页加标签、做主从编辑或自定义侧栏 | [opcenter-crud-page](opcenter-crud-page/SKILL.md) | 可导航的页面或嵌入组件、服务调用、资源注册和回读验证 |
 | 随安装包交付默认状态、任务定义、参数或其他初值 | [opcenter-dbinit](opcenter-dbinit/SKILL.md) | 指定 Installer 中的 XML 差异、完整逻辑键、引用与环境依赖 |
 | 任务进入指定状态后自动检查或处理 | [opcenter-trigger-task](opcenter-trigger-task/SKILL.md) | 任务定义、事件处理程序、订阅条件、业务命令和状态回查 |
@@ -18,7 +18,7 @@
 
 ## 第一次怎么用
 
-在包含目标工程的工作区打开对话。已加载的 Skill 可用 `$技能名` 点名。未安装时，直接让模型读取对应的 `SKILL.md`。本文的 Skill 路径均相对于 `Opcenter.Skill` 目录。每个 Skill 都能单独使用，有 `scripts` 的目录连同脚本一起保留。
+在包含目标工程的工作区打开对话。已加载的 Skill 可用 `$技能名` 点名。未安装时，直接让模型读取对应的 `SKILL.md`。本文的 Skill 路径均相对于 `Opcenter.Skill` 目录。每个 Skill 都能单独使用，复制时保留其目录内的脚本和示例。
 
 例如，先做一次只读检查，把下面的示例包名和工程根目录换成实际值。
 
@@ -43,6 +43,10 @@
 ### 2. opcenter-crud-backend · 新建或补齐读写能力
 
 说明目标域、功能块、消费 App、主从关系和一次提交的范围。新增一个字段时也要说明它属于实体、命令入参还是读取结果。已有入口优先核对契约与实现，缺少公开别名时先查 App 公共对象模型（POM）。
+
+已有命令的扩展见 [PreChecks 与 PostActions 示例](opcenter-crud-backend/references/command-extensions.md)，包含 UL 声明、两对 C# 文件、编译项和 Solution Studio 配置。
+
+> $opcenter-crud-backend 对 SetWorkOrderStatus 的 Start 请求，开工前检查工序，基础处理成功后复核设备。先列出现有 PRECHECK 和 POSTCOMMAND，避免重复绑定。分别说明预检拒绝、基础命令返回错误、抛异常和后置动作失败的结果。
 
 > $opcenter-crud-backend 在指定的 OperationalData 功能块和独立 App 中实现登记单 EntrySheet 与明细 EntryLine。整单一次保存，任一行失败须全部回滚。返回表头 Id，提供按该 Id 回读明细的 Reading Function。列出模型、Handler 与 HandlerExecution、类库编译项、App 发布名和请求报文。
 

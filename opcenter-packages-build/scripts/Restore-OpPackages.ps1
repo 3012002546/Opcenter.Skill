@@ -9,9 +9,9 @@ Existing files with different content require -Overwrite. Back up edits first.
 Individual file updates are atomic and can be retried. Success returns normally,
 errors terminate the script with nonzero status when run with powershell -File.
 .EXAMPLE
-.\Restore-OpPackages.ps1 -Solution 'C:\Example\OP\ExtensionProjects\SampleExtension\SampleExtension.sln' -CheckOnly
+.\Restore-OpPackages.ps1 -Solution $solution -CheckOnly
 .EXAMPLE
-.\Restore-OpPackages.ps1 -Solution 'C:\Example\OP\ExtensionProjects\SampleExtension\SampleExtension.sln' -Repository 'C:\Example\OfflinePackages'
+.\Restore-OpPackages.ps1 -Solution $solution -Repository $offlineRepository
 #>
 [CmdletBinding()]
 param(

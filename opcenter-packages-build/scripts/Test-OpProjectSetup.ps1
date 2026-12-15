@@ -6,7 +6,9 @@ edges, then compare the recognized Library, App or EApp roles with the template.
 The returned object also describes the model's direct BeforeBuild configuration.
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory, Position=0)][string]$Solution, [switch]$Detailed)
+param([Parameter(Mandatory, Position=0)][string]$Solution, [switch]$Detailed,
+      [string]$Configuration='Debug',[string]$Platform='Any CPU',[string]$MSBuildBin)
+. (Join-Path $PSScriptRoot 'Engineering.ps1')
 
 $ErrorActionPreference = 'Stop'
 $sln = Get-Item -LiteralPath $Solution
@@ -169,6 +171,7 @@ $result = [pscustomobject]@{
     ModelId = $roles.Model
     RestoreProblems = $restoreProblems
     Installer = $installer
+    CopyToEngineering = Get-OpCopySetting $installer $Configuration $Platform $MSBuildBin
     Dependencies = @($edges | Sort-Object)
     NativeRestore = ($calls.Count -gt 0)
     OtherRestoreCall = ($otherCalls.Count -gt 0)

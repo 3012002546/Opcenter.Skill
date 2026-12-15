@@ -1,0 +1,699 @@
+{
+  "id": "Items",
+  "title": "Demo_Catalog_Entries.Items",
+  "master": false,
+  "multiplicity": "many",
+  "enableMultiSelection": false,
+  "entityRef": {
+    "entity": "EntryItem",
+    "app": "Catalog",
+    "fullInfo": "Demo.Catalog.Catalog.WTPOMModel.DataModel.EntryItem"
+  },
+  "query": "$filter=Group_Id eq {{contents['Master'].selectedItem.Id}}",
+  "properties": [
+    {
+      "propertyRef": {
+        "entity": "EntryItem",
+        "app": "Demo",
+        "property": "NId"
+      },
+      "name": "NId",
+      "type": "String",
+      "label": "Demo_Catalog_Entries.NId",
+      "sortable": true,
+      "searchable": true,
+      "groupable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryItem",
+        "app": "Demo",
+        "property": "Name"
+      },
+      "name": "Name",
+      "type": "String",
+      "label": "Demo_Catalog_Entries.Name",
+      "sortable": true,
+      "searchable": false,
+      "groupable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryItem",
+        "app": "Demo",
+        "property": "ItemValue"
+      },
+      "name": "ItemValue",
+      "type": "String",
+      "label": "Demo_Catalog_Entries.ItemValue",
+      "sortable": true,
+      "searchable": false,
+      "groupable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryItem",
+        "app": "Demo",
+        "property": "ValueType"
+      },
+      "name": "ValueType",
+      "type": "String",
+      "label": "Demo_Catalog_Entries.ValueType",
+      "sortable": true,
+      "searchable": false,
+      "groupable": true
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryItem",
+        "app": "Demo",
+        "property": "SortOrder"
+      },
+      "name": "SortOrder",
+      "type": "Int32",
+      "label": "Demo_Catalog_Entries.SortOrder",
+      "sortable": true,
+      "searchable": false,
+      "groupable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryItem",
+        "app": "Demo",
+        "property": "Id"
+      },
+      "name": "Id",
+      "type": "Guid",
+      "label": "Demo_Catalog_Entries.Id",
+      "sortable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryItem",
+        "app": "Demo",
+        "property": "LastUpdatedOn"
+      },
+      "name": "LastUpdatedOn",
+      "type": "DateTimeOffset",
+      "label": "Demo_Catalog_Entries.LastUpdatedOn",
+      "sortable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryItem",
+        "app": "Demo",
+        "property": "IsLocked"
+      },
+      "name": "IsLocked",
+      "type": "Boolean",
+      "label": "Demo_Catalog_Entries.IsLocked",
+      "sortable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryItem",
+        "app": "Demo",
+        "property": "IsFrozen"
+      },
+      "name": "IsFrozen",
+      "type": "Boolean",
+      "label": "Demo_Catalog_Entries.IsFrozen",
+      "sortable": false
+    },
+    {
+      "propertyRef": {
+        "entity": "EntryItem",
+        "app": "Demo",
+        "property": "Group_Id"
+      },
+      "name": "Group_Id",
+      "type": "Guid",
+      "label": "Demo_Catalog_Entries.Group_Id",
+      "sortable": false
+    }
+  ],
+  "blueprintSettings": {
+    "viewMode": "g",
+    "viewOptions": "gm",
+    "tileConfig": {
+      "titleField": "NId",
+      "propertyFields": [
+        {
+          "field": "ItemValue",
+          "displayName": "Demo_Catalog_Entries.ItemValue",
+          "visible": {
+            "expression": ""
+          },
+          "fieldSource": ""
+        },
+        {
+          "field": "ValueType",
+          "displayName": "Demo_Catalog_Entries.ValueType",
+          "visible": {
+            "expression": ""
+          },
+          "fieldSource": ""
+        },
+        {
+          "field": "SortOrder",
+          "displayName": "Demo_Catalog_Entries.SortOrder",
+          "visible": {
+            "expression": ""
+          },
+          "fieldSource": ""
+        }
+      ],
+      "indicators": [],
+      "commands": [],
+      "descriptionField": "Name"
+    },
+    "gridConfig": {
+      "commands": [],
+      "columnDefs": [
+        {
+          "field": "NId",
+          "displayName": "Demo_Catalog_Entries.NId",
+          "type": "String"
+        },
+        {
+          "field": "Name",
+          "displayName": "Demo_Catalog_Entries.Name",
+          "type": "String"
+        },
+        {
+          "field": "ItemValue",
+          "displayName": "Demo_Catalog_Entries.ItemValue",
+          "type": "String"
+        },
+        {
+          "field": "ValueType",
+          "displayName": "Demo_Catalog_Entries.ValueType",
+          "type": "String"
+        },
+        {
+          "field": "SortOrder",
+          "displayName": "Demo_Catalog_Entries.SortOrder",
+          "type": "Int32"
+        }
+      ]
+    },
+    "serverSidePagination": true,
+    "enablePaging": true,
+    "filterBarOptions": "sqg",
+    "pagingOptions": {
+      "pageSizes": [
+        10,
+        25,
+        50
+      ],
+      "pageSize": 25,
+      "currentPage": 1
+    },
+    "filterEnabled": false,
+    "defaultSortingField": "SortOrder",
+    "sortingDirection": "asc",
+    "exportManager": false
+  },
+  "actions": [
+    {
+      "id": "CreateEntryItem",
+      "title": "Demo_Catalog_Entries.CreateEntryItem",
+      "main": true,
+      "icon": "svg cmdAdd24",
+      "params": {},
+      "behavior": {
+        "type": "command",
+        "commandRef": {
+          "command": "CreateEntryItem",
+          "app": "Catalog",
+          "fullName": "Demo.Catalog.Catalog.WTPOMModel.Commands.Published.CreateEntryItem"
+        },
+        "displayMode": "sidePanel",
+        "sidePanelProperties": {
+          "mode": "modal",
+          "size": "small",
+          "position": "right",
+          "autoClose": false,
+          "showConfirmation": false
+        },
+        "panelTitle": "Demo_Catalog_Entries.CreateEntryItem",
+        "entityRef": {
+          "entity": "EntryItem",
+          "app": "Catalog",
+          "fullInfo": "Demo.Catalog.Catalog.WTPOMModel.DataModel.EntryItem"
+        },
+        "query": "",
+        "disableWhen": {
+          "expression": "!contents.Master.selectedItem || action.fields.GroupId !== contents.Master.selectedItem.Id"
+        },
+        "fields": [
+          {
+            "name": "GroupId",
+            "label": "Demo_Catalog_Entries.GroupId",
+            "type": "Guid",
+            "parameterRef": {
+              "parameter": "GroupId"
+            },
+            "hidden": true,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "default": {
+              "expression": "contents.Master.selectedItem.Id"
+            }
+          },
+          {
+            "name": "NId",
+            "label": "Demo_Catalog_Entries.NId",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "NId"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "validation": {
+              "required": true,
+              "maxlength": "100"
+            }
+          },
+          {
+            "name": "Name",
+            "label": "Demo_Catalog_Entries.Name",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "Name"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "validation": {
+              "required": true,
+              "maxlength": "200"
+            }
+          },
+          {
+            "name": "ItemValue",
+            "label": "Demo_Catalog_Entries.ItemValue",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "ItemValue"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "validation": {
+              "required": true,
+              "maxlength": "2000"
+            }
+          },
+          {
+            "name": "ValueType",
+            "label": "Demo_Catalog_Entries.ValueType",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "ValueType"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "enum",
+            "values": [
+              "string",
+              "int",
+              "long",
+              "decimal",
+              "bool",
+              "DateTime"
+            ],
+            "validation": {
+              "required": true,
+              "maxlength": "20"
+            },
+            "default": {
+              "expression": "'string'"
+            }
+          },
+          {
+            "name": "SortOrder",
+            "label": "Demo_Catalog_Entries.SortOrder",
+            "type": "Int32",
+            "parameterRef": {
+              "parameter": "SortOrder"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "numeric",
+            "validation": {
+              "required": true
+            },
+            "default": {
+              "expression": "0"
+            }
+          },
+          {
+            "name": "Reason",
+            "label": "Demo_Catalog_Entries.Reason",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "Reason"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "validation": {
+              "required": true,
+              "maxlength": "255"
+            }
+          }
+        ],
+        "onExit": {
+          "refreshAndSelectContents": [
+            {
+              "content": "Items",
+              "key": "Id"
+            }
+          ]
+        }
+      },
+      "show": {
+        "expression": "activeContent === 'Items' && contents.Master.selectedItem && contents.Master.selectedItem.IsLocked === false && !contents.Master.selectedItem.IsFrozen"
+      }
+    },
+    {
+      "id": "UpdateEntryItem",
+      "title": "Demo_Catalog_Entries.UpdateEntryItem",
+      "main": false,
+      "icon": "svg cmdEdit24",
+      "params": {},
+      "behavior": {
+        "type": "command",
+        "commandRef": {
+          "command": "UpdateEntryItem",
+          "app": "Catalog",
+          "fullName": "Demo.Catalog.Catalog.WTPOMModel.Commands.Published.UpdateEntryItem"
+        },
+        "displayMode": "sidePanel",
+        "sidePanelProperties": {
+          "mode": "modal",
+          "size": "small",
+          "position": "right",
+          "autoClose": false,
+          "showConfirmation": false
+        },
+        "panelTitle": "Demo_Catalog_Entries.UpdateEntryItem",
+        "entityRef": {
+          "entity": "EntryItem",
+          "app": "Catalog",
+          "fullInfo": "Demo.Catalog.Catalog.WTPOMModel.DataModel.EntryItem"
+        },
+        "query": "",
+        "disableWhen": {
+          "expression": "!contents.Master.selectedItem || action.fields.GroupId !== contents.Master.selectedItem.Id || !contents.Items.selectedItem || action.fields.Id !== contents.Items.selectedItem.Id || !action.fields.LastUpdatedOn"
+        },
+        "fields": [
+          {
+            "name": "Id",
+            "label": "Demo_Catalog_Entries.Id",
+            "type": "Guid",
+            "parameterRef": {
+              "parameter": "Id"
+            },
+            "hidden": true,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "default": {
+              "expression": "contents.Items.selectedItem.Id"
+            }
+          },
+          {
+            "name": "LastUpdatedOn",
+            "label": "Demo_Catalog_Entries.LastUpdatedOn",
+            "type": "DateTimeOffset",
+            "parameterRef": {
+              "parameter": "LastUpdatedOn"
+            },
+            "hidden": true,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "default": {
+              "expression": "contents.Items.selectedItem.LastUpdatedOn"
+            }
+          },
+          {
+            "name": "GroupId",
+            "label": "Demo_Catalog_Entries.GroupId",
+            "type": "Guid",
+            "parameterRef": {
+              "parameter": "GroupId"
+            },
+            "hidden": true,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "default": {
+              "expression": "contents.Master.selectedItem.Id"
+            }
+          },
+          {
+            "name": "NId",
+            "label": "Demo_Catalog_Entries.NId",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "NId"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "validation": {
+              "required": true,
+              "maxlength": "100"
+            },
+            "default": {
+              "expression": "contents.Items.selectedItem.NId"
+            }
+          },
+          {
+            "name": "Name",
+            "label": "Demo_Catalog_Entries.Name",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "Name"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "validation": {
+              "required": true,
+              "maxlength": "200"
+            },
+            "default": {
+              "expression": "contents.Items.selectedItem.Name"
+            }
+          },
+          {
+            "name": "ItemValue",
+            "label": "Demo_Catalog_Entries.ItemValue",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "ItemValue"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "validation": {
+              "required": true,
+              "maxlength": "2000"
+            },
+            "default": {
+              "expression": "contents.Items.selectedItem.ItemValue"
+            }
+          },
+          {
+            "name": "ValueType",
+            "label": "Demo_Catalog_Entries.ValueType",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "ValueType"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "enum",
+            "values": [
+              "string",
+              "int",
+              "long",
+              "decimal",
+              "bool",
+              "DateTime"
+            ],
+            "validation": {
+              "required": true,
+              "maxlength": "20"
+            },
+            "default": {
+              "expression": "contents.Items.selectedItem.ValueType"
+            }
+          },
+          {
+            "name": "SortOrder",
+            "label": "Demo_Catalog_Entries.SortOrder",
+            "type": "Int32",
+            "parameterRef": {
+              "parameter": "SortOrder"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "numeric",
+            "validation": {
+              "required": true
+            },
+            "default": {
+              "expression": "contents.Items.selectedItem.SortOrder"
+            }
+          },
+          {
+            "name": "Reason",
+            "label": "Demo_Catalog_Entries.Reason",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "Reason"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "validation": {
+              "required": true,
+              "maxlength": "255"
+            }
+          }
+        ],
+        "onExit": {
+          "refreshAndSelectContents": [
+            {
+              "content": "Items",
+              "key": "Id"
+            }
+          ]
+        }
+      },
+      "show": {
+        "expression": "activeContent === 'Items' && contents.Master.selectedItem && contents.Master.selectedItem.IsLocked === false && !contents.Master.selectedItem.IsFrozen && contents.Items.selectedItem && contents.Items.selectedItem.Group_Id === contents.Master.selectedItem.Id && contents.Items.selectedItem.IsLocked === false && !contents.Items.selectedItem.IsFrozen"
+      }
+    },
+    {
+      "id": "DeleteEntryItem",
+      "title": "Demo_Catalog_Entries.DeleteEntryItem",
+      "main": false,
+      "icon": "svg cmdTrash24",
+      "params": {},
+      "behavior": {
+        "type": "command",
+        "commandRef": {
+          "command": "DeleteEntryItem",
+          "app": "Catalog",
+          "fullName": "Demo.Catalog.Catalog.WTPOMModel.Commands.Published.DeleteEntryItem"
+        },
+        "displayMode": "sidePanel",
+        "sidePanelProperties": {
+          "mode": "modal",
+          "size": "small",
+          "position": "right",
+          "autoClose": false,
+          "showConfirmation": true
+        },
+        "panelTitle": "Demo_Catalog_Entries.DeleteEntryItem",
+        "entityRef": {
+          "entity": "EntryItem",
+          "app": "Catalog",
+          "fullInfo": "Demo.Catalog.Catalog.WTPOMModel.DataModel.EntryItem"
+        },
+        "query": "",
+        "disableWhen": {
+          "expression": "!contents.Master.selectedItem || action.fields.GroupId !== contents.Master.selectedItem.Id || !contents.Items.selectedItem || action.fields.Id !== contents.Items.selectedItem.Id || !action.fields.LastUpdatedOn"
+        },
+        "fields": [
+          {
+            "name": "Id",
+            "label": "Demo_Catalog_Entries.Id",
+            "type": "Guid",
+            "parameterRef": {
+              "parameter": "Id"
+            },
+            "hidden": true,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "default": {
+              "expression": "contents.Items.selectedItem.Id"
+            }
+          },
+          {
+            "name": "LastUpdatedOn",
+            "label": "Demo_Catalog_Entries.LastUpdatedOn",
+            "type": "DateTimeOffset",
+            "parameterRef": {
+              "parameter": "LastUpdatedOn"
+            },
+            "hidden": true,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "default": {
+              "expression": "contents.Items.selectedItem.LastUpdatedOn"
+            }
+          },
+          {
+            "name": "GroupId",
+            "label": "Demo_Catalog_Entries.GroupId",
+            "type": "Guid",
+            "parameterRef": {
+              "parameter": "GroupId"
+            },
+            "hidden": true,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "default": {
+              "expression": "contents.Master.selectedItem.Id"
+            }
+          },
+          {
+            "name": "NId",
+            "type": "String",
+            "label": "Demo_Catalog_Entries.NId",
+            "readOnly": true,
+            "hidden": false,
+            "inputMode": "inputText",
+            "parameterRef": {
+              "parameter": ""
+            },
+            "default": {
+              "expression": "contents.Items.selectedItem.NId"
+            }
+          },
+          {
+            "name": "Reason",
+            "label": "Demo_Catalog_Entries.Reason",
+            "type": "String",
+            "parameterRef": {
+              "parameter": "Reason"
+            },
+            "hidden": false,
+            "readOnly": false,
+            "inputMode": "inputText",
+            "validation": {
+              "required": true,
+              "maxlength": "255"
+            }
+          }
+        ],
+        "onExit": {
+          "refreshAndSelectContents": [
+            {
+              "content": "Items",
+              "key": "Id"
+            }
+          ]
+        }
+      },
+      "show": {
+        "expression": "activeContent === 'Items' && contents.Master.selectedItem && contents.Master.selectedItem.IsLocked === false && !contents.Master.selectedItem.IsFrozen && contents.Items.selectedItem && contents.Items.selectedItem.Group_Id === contents.Master.selectedItem.Id && contents.Items.selectedItem.IsLocked === false && !contents.Items.selectedItem.IsFrozen"
+      }
+    }
+  ]
+}

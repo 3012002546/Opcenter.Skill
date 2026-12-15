@@ -1,0 +1,15 @@
+{
+  "module": {
+    "name": "Demo.ReasonApp.ReasonListMD",
+    "type": "model-driven",
+    "manifestVersion": "02.01.00",
+    "title": "ReasonListMD",
+    "header": "Demo_ReasonApp_ReasonModule.ListTitle",
+    "icon": "fa-folder",
+    "functionalBlock": "Demo.ReasonApp",
+    "dependencies": [],
+    "states": [
+      "ReasonList.json"
+    ]
+  }
+}

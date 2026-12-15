@@ -1,0 +1,12 @@
+{
+  "machine": "OP-EXAMPLE",
+  "scope": "CurrentSolution",
+  "activeSolution": "EXAMPLE - verify active OP Solution",
+  "root": "../source",
+  "solutions": [
+    "FunctionalBlocks\\SampleLibrary\\SampleLibrary.sln",
+    "Projects\\SampleApp\\SampleApp.sln",
+    "Projects\\SampleReviewApp\\SampleReviewApp.sln",
+    "ExtensionProjects\\SampleExtension\\SampleExtension.sln"
+  ]
+}

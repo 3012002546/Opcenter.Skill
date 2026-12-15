@@ -1,0 +1,12 @@
+{
+  "machine": "OP-TEST",
+  "kind": "Project",
+  "name": "Example.Manufacturing.CatalogUI",
+  "version": "01.00.00",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "scope": "Reload",
+  "targetHost": "OP-TEST",
+  "plant": "Plant01",
+  "updateDatabase": false,
+  "extensionAppNameVerified": false
+}

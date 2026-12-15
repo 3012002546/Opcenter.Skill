@@ -1,0 +1,232 @@
+{
+  "functionalBlock": "Example.EquipmentApp",
+  "appName": "EquipmentApp",
+  "serviceUrl": "/sit-svc/Application/EquipmentApp/odata",
+  "module": "TestEquipment",
+  "entity": "TestEquipment",
+  "commands": {
+    "create": "CreateTestEquipment",
+    "update": "UpdateTestEquipment",
+    "delete": "DeleteTestEquipment"
+  },
+  "search": "Code",
+  "reason": "Reason",
+  "enabled": "IsEnabled",
+  "version": {
+    "field": "LastUpdatedOn",
+    "parameter": "ExpectedVersion",
+    "prefix": "t:"
+  },
+  "labels": {
+    "Title": [
+      "设备台账",
+      "Equipment register"
+    ],
+    "Add": [
+      "新增",
+      "Add"
+    ],
+    "Edit": [
+      "编辑",
+      "Edit"
+    ],
+    "View": [
+      "详情",
+      "View"
+    ],
+    "Delete": [
+      "停用",
+      "Disable"
+    ],
+    "Cancel": [
+      "取消",
+      "Cancel"
+    ],
+    "Save": [
+      "保存",
+      "Save"
+    ],
+    "Close": [
+      "关闭",
+      "Close"
+    ],
+    "Retry": [
+      "重新查询",
+      "Read again"
+    ],
+    "Search": [
+      "搜索设备编码",
+      "Search equipment code"
+    ],
+    "Confirm": [
+      "停用后保留记录和设备状态",
+      "Disable and retain the record and status"
+    ],
+    "Invalid": [
+      "请检查输入和操作原因",
+      "Check the inputs and reason"
+    ],
+    "ReadError": [
+      "无法读取唯一匹配的记录",
+      "Could not read a unique matching record"
+    ],
+    "Stale": [
+      "缺少版本或当前记录不可修改，请刷新",
+      "Missing version or record cannot be changed. Refresh."
+    ],
+    "Unknown": [
+      "提交结果未确认，请查询核对",
+      "Write outcome unknown. Read again to check."
+    ],
+    "Pending": [
+      "已提交，回读未确认，请仅重试查询",
+      "Submitted. Retry the read only."
+    ],
+    "Success": [
+      "已保存",
+      "Saved"
+    ],
+    "Check": [
+      "请核对当前记录",
+      "Check the current record"
+    ]
+  },
+  "fields": [
+    {
+      "name": "Code",
+      "zh": "设备编码",
+      "en": "Equipment code",
+      "widget": "text",
+      "required": true,
+      "width": 155
+    },
+    {
+      "name": "Name",
+      "zh": "设备名称",
+      "en": "Name",
+      "widget": "text",
+      "required": true,
+      "width": 190
+    },
+    {
+      "name": "Category",
+      "zh": "设备类别",
+      "en": "Category",
+      "widget": "text",
+      "required": true,
+      "width": 130
+    },
+    {
+      "name": "Model",
+      "zh": "规格型号",
+      "en": "Model",
+      "widget": "text",
+      "required": false,
+      "width": 130
+    },
+    {
+      "name": "Manufacturer",
+      "zh": "制造商",
+      "en": "Manufacturer",
+      "widget": "text",
+      "required": false,
+      "width": 145
+    },
+    {
+      "name": "Location",
+      "zh": "安装位置",
+      "en": "Location",
+      "widget": "text",
+      "required": false,
+      "width": 135
+    },
+    {
+      "name": "PurchasePrice",
+      "zh": "采购价格",
+      "en": "Purchase price",
+      "widget": "decimal",
+      "required": false
+    },
+    {
+      "name": "PurchaseDate",
+      "zh": "采购日期",
+      "en": "Purchase date",
+      "widget": "date-time-picker",
+      "required": false
+    },
+    {
+      "name": "MaintenanceInterval",
+      "zh": "维保周期",
+      "en": "Maintenance interval",
+      "widget": "numeric",
+      "required": false
+    },
+    {
+      "name": "LastMaintenanceTime",
+      "zh": "上次维保时间",
+      "en": "Last maintenance",
+      "widget": "date-time-picker",
+      "required": false,
+      "width": 170
+    },
+    {
+      "name": "Status",
+      "zh": "设备状态",
+      "en": "Status",
+      "widget": "select",
+      "required": true,
+      "width": 105,
+      "choices": [
+        [
+          "0",
+          "正常",
+          "Normal"
+        ],
+        [
+          "1",
+          "维修",
+          "Maintenance"
+        ],
+        [
+          "2",
+          "停用",
+          "Stopped"
+        ]
+      ]
+    },
+    {
+      "name": "IsEnabled",
+      "zh": "启用标记",
+      "en": "Enabled",
+      "widget": "select",
+      "required": true,
+      "width": 100,
+      "choices": [
+        [
+          true,
+          "启用",
+          "Enabled"
+        ],
+        [
+          false,
+          "停用",
+          "Disabled"
+        ]
+      ]
+    },
+    {
+      "name": "Remark",
+      "zh": "备注",
+      "en": "Remark",
+      "widget": "textarea",
+      "required": false
+    },
+    {
+      "name": "Reason",
+      "zh": "操作原因",
+      "en": "Reason",
+      "widget": "textarea",
+      "required": true
+    }
+  ]
+}

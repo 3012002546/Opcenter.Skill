@@ -1,4 +1,4 @@
 interface:
-  display_name: "OP 新项目初始化与编译"
-  short_description: "修复项目依赖、配置自动刷新并按需安装包，编译前单独执行一次 Restore Packages"
-  default_prompt: "使用 $opcenter-packages-build 初始化我手动新建的 OP 项目，修复依赖并配置 BeforeBuild 刷新。仅安装我指定的包。要求编译时，每个解决方案先单独执行一次 Restore Packages，成功后再编译并保留 BeforeBuild 刷新。"
+  display_name: "OP 初始化、编译与 Solution 部署"
+  short_description: "修复工程依赖，核验 Engineering 复制，按既定顺序编译并部署 OP Solution"
+  default_prompt: "使用 $opcenter-packages-build 处理 OP 工程。复用站点配置和固定入口，不逐步生成脚本。验收失败只复查。部署到 OP 时，用 -App 或 -Include 传入本次应用名，单个 App 只刷新指定应用，明确全流程发布才选全部包。刷新完成后统一执行打包、停服、部署、更新数据库、启动和验收。仅编译时不部署。发布默认不备份，只有用户本次明确要求时才备份指定内容。"

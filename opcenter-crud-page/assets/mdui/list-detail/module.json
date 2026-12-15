@@ -1,0 +1,16 @@
+{
+  "module": {
+    "name": "Demo.Catalog.Entries",
+    "type": "model-driven",
+    "manifestVersion": "02.01.00",
+    "title": "Entries",
+    "header": "Demo_Catalog_Entries.Title",
+    "icon": "fa-folder",
+    "functionalBlock": "Demo.Catalog",
+    "dependencies": [],
+    "states": [
+      "GroupList.json",
+      "GroupDetails.json"
+    ]
+  }
+}

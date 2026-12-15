@@ -1,15 +1,64 @@
 ---
 name: opcenter-crud-backend
-description: 为 Opcenter 实体开发 CRUD 后台。用于新增或扩展实体、在 Project Studio 中建模 Command 或 Reading Function、为普通命令、复合命令或读取函数生成 Handler 文件对并接入对应类库，以及在独立 App（FBApp）或宿主 App 的扩展包（FBExtAp）中提供读写入口。
+description: 为 Opcenter 实体开发 CRUD 后台。用于新增或扩展实体、在 Project Studio 中建模 Command 或 Reading Function、为普通命令、复合命令或读取函数生成 Handler 文件对、添加预检查 PreChecks（PRECHECK）与后置动作 PostActions（POSTCOMMAND）、检查 C# 风格、分派签名与项目登记，以及在独立 App（FBApp）或宿主 App 的扩展包（FBExtAp）中提供读写入口。
 ---
 
 # Opcenter CRUD 后台开发
 
+本 Skill 面向 Opcenter 2307。单独安装时保留 `SKILL.md`、`references/`、`assets/` 和 `scripts/`，下文的脚本命令均从本 Skill 根目录执行。无目标工程时可使用内置示例学习和自检。接入实际工程时再核对其模型、SDK 版本和发布配置。
+
+已有命令需要在执行前拒绝请求，或在处理程序返回后追加逻辑时，先读[预检查 PreChecks 与后置动作 PostActions](references/command-extensions.md)。从实际 App 的发布入口追到基础命令。以 `OF` 指向的类型识别调用对象，以扩展自己的全名识别处理程序。
+
+## 新建实体先交代平台已有字段
+
+**通用规则：** 以下字段以 OP2307、平台 7.1 的设备示例说明。开始建模时先向用户列出所选实体类型的继承字段及来源。新工程尚无程序集时使用下表并明确标注样例范围，生成后再核验。不能将这一份清单直接套给所有 Facet、投影或平台版本。
+
+| 来源 | 示例字段 |
+| --- | --- |
+| 写模型 IEntity 与 App 公开模型共同继承 | Id、IsFrozen、CreatedOn、LastUpdatedOn、EntityType、ToBeCleaned |
+| 仅在写模型继承链查到 | AId、ConcurrencyVersion、IsDeleted、OptimisticVersion、ConcurrencyToken |
+| 仅在 App 公开模型继承链查到 | IsLocked |
+| 直接声明的辅助属性，另列 | SegregationTags、Facets，公开模型还有 SegregationTagsInternal |
+
+**通用规则：** 对用户字段先检查重名和语义重复。不要重建平台默认的 Id、创建时间、更新时间或并发字段。业务日期、业务启停和系统删除标志按实际语义分别处理。参考[字段核验流程](references/fields.md)和[实体检查脚本](scripts/Get-OpEntityFields.ps1)，提供声明类型、可空性、写入约束、公开范围、冲突及证据。向页面交接时区分 CLR 成员、OData 属性和命令参数。
+
+**设计建议：** 常规单表默认公开实体供 OData GET 查询，生成新增、修改、删除三个写 Command。复杂投影或业务参数查询评估 Reading Function。仅当需求或已有契约确实要求时提供 Query Command。不要为通用查询自动增加 VersionToken 字段。保留已发布接口的兼容性。
+
 功能块（FBLibrary）定义实体及其写入行为。独立应用（FBApp）通过自己的公共对象模型（POM）公开读写入口。扩展包（FBExtAp）挂在已有的宿主 App 上，既能使用宿主已公开的契约，也能通过扩展 POM 增加实体链接、命令别名和复合命令。开发一个操作时，先确认实体的来源全名、所属域和消费 App，再决定要改哪份模型、哪个 Handler，以及调用方需要什么契约。已有实体、系统参数类型和 Command 按其来源复用。
+
+## 后端代码风格
+
+**通用规则：** 新建和修改 C# 前先读 [后端编码规范与验收](references/csharp-style.md)，如目标包存在同类 Handler，则核对其签名。空白工程直接使用内置代码模板。以 [TestEquipment 示例](assets/csharp/CreateTestEquipmentHandler.cs) 和 [公共规则](assets/csharp/EquipmentRules.cs) 为手写样板。文件采用四空格、块级命名空间、Allman 大括号、单行分支也加括号，类与方法用 PascalCase，局部变量和参数用 camelCase。入口写中文 XML 摘要，业务校验失败提前返回。保持 SDK 契约，命令用 platform，读取函数用 Platform。执行壳只处理注入、转发及类型注册。旧文件只改本次相关代码。
+
+### 业务错误编号
+
+**通用规则：** 同一业务原因复用命名常量，不同原因不能共用同一编号。先读取目标项目已有错误目录并检查前端、外部接口和测试的引用。保持已发布数字稳定，用户明确要求调整时提供迁移表。新工程没有约定时可沿用[分段规则](references/csharp-style.md#业务错误码)。每个命令中不要按 if 顺序从 -1 重新计数。
+
+以下 ExampleErrorCodes 为下文教学片段共享的示例，实际使用时按目标包已有或新建的错误目录替换。
+
+```csharp
+internal static class ExampleErrorCodes
+{
+    internal const int MissingNumber = -1001;
+    internal const int InvalidNumber = -1002;
+    internal const int MissingProfileKeys = -1003;
+    internal const int InvalidReasonFields = -2001;
+    internal const int MissingReasonName = -2002;
+    internal const int InvalidSheetFields = -2003;
+    internal const int MaterialMissing = -3001;
+    internal const int DuplicateReasonCode = -3002;
+    internal const int ReasonMissing = -3003;
+    internal const int DuplicateSheetNumber = -3004;
+    internal const int RowMismatch = -3005;
+    internal const int DetailMismatch = -3006;
+    internal const int CreateFailed = -5001;
+    internal const int AssignGroupFailed = -5002;
+}
+```
 
 ## 协作约定
 
-独立执行时从目标模型、POM 和生成程序集确定来源与版本。已有提取报告时核对 PackageKind、HostApp、ServiceAppName、PublishedName 和源全名。缺失的发布入口和实现分别处理，扩展优先复用宿主。以下自定义包、命令和文件名均为教学名，平台 API 与标准模型保留原名。项目事实描述样本行为，落地以本次源码和同版本契约为准。
+从目标模型、POM 和生成程序集确认包类型、宿主 App、服务名、公开名、源全名和版本。缺失的发布入口和实现分别处理，扩展优先复用宿主。以下自定义包、命令和文件名均为教学名，平台 API 与标准模型保留原名。
 
 - 本 Skill 维护实体、命令、读取函数、业务 Handler 与执行壳、类库编译项及 POM 发布。Task 负责触发或人工交互，双方按源全名复用同一命令。页面按服务短名、发布名、输入集合层级、业务错误及回读键对接。
 - 命令成功、读模型可见、任务最终完成分别核验。功能块同域根事务只覆盖同步操作链。完成请求交由动作订阅处理，按原 TaskId 回查。仅在业务拒绝明确且确认可重试时才允许修正重提。
@@ -28,7 +77,7 @@ description: 为 Opcenter 实体开发 CRUD 后台。用于新增或扩展实体
 | 已有合适的功能块，新增一种实体 | 在现有 `.umproj` 中添加模型元素。先读 `Model/Project.config` 的项目身份和 `.umproj` 的 `AssemblyName`，使用它们拼出来源全名。保留已有的 `VERSION` 头、元素标识和引用。 |
 | 空目录，需要全新功能块 | 用目标 OP 版本配套的 Project Studio 功能块库模板建立解决方案，选择实际业务域、包名、前缀及版本。以生成的 `.sln`、模型 `.umproj`、同包 CommandHandler 类库和 Installer 为起点。核对 `.umproj` 引用的 DSL 和 Reference Manager targets 能加载。只有源码时可准备 UL 声明与 Handler 源文件，新的模型工程及平台生成物须在有该工具链的环境建立并验证。 |
 
-**模型落位。** 本例约定前缀 `Demo`、域 `OperationalData`、模型项目 `Reason.OPModel`。实体全名为 `Demo.OperationalData.Reason.OPModel.DataModel.Reason`，源命令全名为 `Demo.OperationalData.Reason.OPModel.Commands.CreateReason`。在功能块的 `Model/DataModel/DataModel.ul` 和 `Model/Command/Command.ul` 分别维护声明，并核对 `.umproj` 已把这两条路径列为 `Content`。对已有文件只追加本次元素。项目样本的 UL 文件头为 `VERSION '01.14'`，取值以目标工程为准。由 Studio 保存并同步模型标识和 `.um`、`.umd` 等模型文件。新包使用自己的项目、实体和属性标识；导入已有实体时，链接所引用的标识必须来自来源模型。
+**模型落位。** 本例约定前缀 `Demo`、域 `OperationalData`、模型项目 `Reason.OPModel`。实体全名为 `Demo.OperationalData.Reason.OPModel.DataModel.Reason`，源命令全名为 `Demo.OperationalData.Reason.OPModel.Commands.CreateReason`。在功能块的 `Model/DataModel/DataModel.ul` 和 `Model/Command/Command.ul` 分别维护声明，并核对 `.umproj` 已把这两条路径列为 `Content`。对已有文件只追加本次元素。保留目标工程生成的 UL 版本头。由 Studio 保存并同步模型标识和 `.um`、`.umd` 等模型文件。新包使用自己的项目、实体和属性标识；导入已有实体时，链接所引用的标识必须来自来源模型。
 
 **首次构建与发布。** 按以下依赖链逐段核对，在哪段缺产物就回到该段定位。
 
@@ -42,11 +91,11 @@ description: 为 Opcenter 实体开发 CRUD 后台。用于新增或扩展实体
 
 ## 域、包依赖与模型目录
 
-先看模型工程的 `FunctionalBlockType`。样本中，FBLibrary 的 `.umproj` 是 `Library`，FBApp 的 `.pmproj` 是 `Project`，FBExtAp 的 `.pmproj` 是 `ExtendedProject`。
+先看模型工程的 `FunctionalBlockType`。常见映射中，FBLibrary 的 `.umproj` 是 `Library`，FBApp 的 `.pmproj` 是 `Project`，FBExtAp 的 `.pmproj` 是 `ExtendedProject`。
 
 功能块的域取自模型 `Model/Project.config` 的 `Domain`。同域可以包含多个功能块。包依赖决定能引用哪些模型；具体查询方式还取决于调用位置，以及是否需要看到本次事务中的写入。
 
-**项目事实：** 本项目新增业务依赖按 `OperationalData → MasterData → ReferenceData` 组织，箭头从消费方指向被引用方。以下按功能块所在域选择目标模型。
+**设计建议：** 核实目标平台允许的依赖方向后，可按 `OperationalData → MasterData → ReferenceData` 组织，箭头从消费方指向被引用方。以下按功能块所在域选择目标模型。
 
 | 调用方功能块 | 目标 OperationalData | 目标 MasterData | 目标 ReferenceData |
 |---|---|---|---|
@@ -54,11 +103,11 @@ description: 为 Opcenter 实体开发 CRUD 后台。用于新增或扩展实体
 | MasterData | 逆向依赖，核实现有包与用途 | Query 或 ProjectionQuery | ProjectionQuery |
 | ReferenceData | 逆向依赖，核实现有包与用途 | 逆向依赖，核实现有包与用途 | Query 或 ProjectionQuery |
 
-**项目事实：** 已核对的 OP2307 标准包中，45 个 OP、45 个 MS 和 5 个 RF 功能块在这三个域之间只声明了同域和向下依赖。排查已有工程的反向引用时，分别看上游 Manifest 声明了什么、Handler 使用了哪个类型、UL 引用了哪个模型标识。
+**通用规则：** 排查反向引用时，分别检查上游 Manifest、Handler 实际使用的类型、UL 使用的模型标识和域。
 
-例如 `BasicData` 属于 MS，`packages.reference` 却列有 `UDM_OP 18.01.00`。在其 37 个包中，`PICore_OP 20.01.00`、`PIOrder_OP 13.01.00` 和 `PIEquipment_OP 13.01.00` 都声明依赖这一版本，Reference Manager 解析依赖即可将它带入。现有清单无法还原当初是否也手动选择过它。该工程的 33 个 C# 文件和 6 个 UL 文件中未见直接使用 `UDM_OP`。该功能块中的 Handler 查 BOM 用同域 `UDM_MS` 的 `IBillOfMaterials` 投影，查单位用 `UDM_RF` 的 `IUoM` 投影。移除引用前仍须核对上游包依赖。
+包清单可能包含传递依赖。仅在 packages.reference 看见某个包，不能判断是否为显式业务引用。移除前沿 Manifest 追溯所有消费方，检查版本和实际使用。
 
-**项目事实：** 样本以教学名表示，`DemoConfigExApp`、`MaterialExApp`、`OrderExApp` 分别扩展 `Configuration`、`Material`、`PICore`。三个扩展的 `Model/Project.config` 均声明 `ProjectKind=PomExtension`，其 `.pmproj` 和 Installer 均声明 `FunctionalBlockType=ExtendedProject`。识别宿主时同时核对 `packages.reference` 的 App 包与版本、模型的宿主 POM 引用。例如配置扩展引用 `Siemens.OpcenterEX.Configuration` 版本 `08.03.00` 和 `Configuration.PRPOMModel`。扩展模型的 `Domain=Configuration` 表示宿主应用上下文；上表的三级域依赖规则用于功能块。
+**通用规则：** 扩展工程核对 Project.config 中的 ProjectKind、模型与 Installer 的 FunctionalBlockType。确认 packages.reference 的宿主 App 名和版本与模型的宿主 POM 引用相符。示例中的扩展和宿主组合仅说明接入方式。
 
 ### 模型源文件
 
@@ -90,56 +139,40 @@ description: 为 Opcenter 实体开发 CRUD 后台。用于新增或扩展实体
 
 **集合与嵌套。** `list of tinyint` 同时包含“集合”和“元素是 tinyint”两项信息。简单类型列表支持 Optional；标量 string 的 Length 无法推出列表项长度或元素个数。参数类型内嵌套另一个参数类型或其列表，嵌套成员要求 Optional 为 true。定义 Command 输入输出时，应按命令参数自身支持的约束建模。
 
-以下是 Studio 提供的 `test` 声明，原 14 个成员之后增加可选的 `test_NewProperty14 AS TimeSpan`。`[@Guid(...)]` 标识模型元素；只有 `AS Guid` 才表示字段传递 Guid 值。示例标识保留用于核对，新建独立模型时由 Studio 分配新标识。
+以下 MeasurementInput 演示常用参数类型。@Guid 标识模型元素，AS Guid 表示字段传递 Guid 值。片段省略元素标识，新建时由 Studio 分配，修改时保留目标模型原标识。
 
 ```text
-[@Guid(4165e106-6159-41f1-9b6f-e7dabd50a242)]
-PARAMETERTYPE test
+PARAMETERTYPE MeasurementInput
 WITH
     [Length = 255]
-    [@Guid(095e93eb-e8c8-4c28-8501-2d13f9ce711b)]
-    test_NewProperty AS string
+    Label AS string
     [AllowEmptyString]
     [Length = 255]
-    [@Guid(a3833cd9-7ea1-4b37-ac2d-fafa2e841086)]
-    test_NewProperty1 AS string
-    [@Guid(45b923e4-7d74-4cb3-85bd-17d429bef846)]
-    test_NewProperty2 AS tinyint
+    Notes AS string
+    Grade AS tinyint
     [Optional]
-    [@Guid(d4aab3b1-010c-4d99-bb1a-e1c3accc9ab1)]
-    test_NewProperty3 AS list of tinyint
+    Payload AS list of tinyint
     [Optional]
-    [@Guid(5ffb357f-d775-4847-8f08-bf3459130076)]
-    test_NewProperty4 AS smallint
+    Offset AS smallint
     [From 1 To 9]
     [Optional]
-    [@Guid(fc5d601a-d469-4e37-934e-835d9ee4f415)]
-    test_NewProperty5 AS int
+    Count AS int
     [Optional]
-    [@Guid(c60d47c7-b0e5-4b55-ad1a-a7531beb523d)]
-    test_NewProperty6 AS bigint
+    Serial AS bigint
     [Optional]
-    [@Guid(cbbbbea9-6200-4c81-aadc-61a0e242359c)]
-    test_NewProperty7 AS decimal
-    [@Guid(25f611e8-0f9c-40ee-9f52-d371e00b65e5)]
-    test_NewProperty8 AS DateTime
-    [@Guid(af49ead6-4310-4419-ac0f-499bec5d3035)]
-    test_NewProperty9 AS bool
+    Value AS decimal
+    MeasuredAt AS DateTime
+    Enabled AS bool
     [Optional]
-    [@Guid(7d28c918-e4b3-4356-9a45-953070cbe507)]
-    test_NewProperty10 AS Guid
+    CorrelationId AS Guid
     [Optional]
-    [@Guid(994096cd-369e-493b-a9c2-f3570d9f7d34)]
-    test_NewProperty11 AS list of string
+    Tags AS list of string
     [Length = 25000]
-    [@Guid(eb42830e-ebc4-471e-8f25-37327cd42e95)]
-    test_NewProperty12 AS Blob
+    Attachment AS Blob
     [Length = 1048576]
-    [@Guid(84081e94-3123-42b6-bcb8-b11e5d61c1cc)]
-    test_NewProperty13 AS Blob
+    Preview AS Blob
     [Optional]
-    [@Guid(89a8ccfb-6bab-4067-87e8-f7f234945a5e)]
-    test_NewProperty14 AS TimeSpan
+    Duration AS TimeSpan
 ```
 
 枚举的定义和参数中的引用也放在 Type 声明区。`WeightingMode` 的三个整数是枚举值；`Mode` 的类型是该枚举的全名。
@@ -155,7 +188,7 @@ PARAMETERTYPE MeasurementBatch
 WITH
     Mode AS Demo.OperationalData.Reason.OPModel.Types.WeightingMode
     [Optional]
-    Items AS list of Demo.OperationalData.Reason.OPModel.Types.test
+    Items AS list of Demo.OperationalData.Reason.OPModel.Types.MeasurementInput
 ```
 
 ### DataModel 中的实体字段
@@ -187,11 +220,11 @@ WITH
     Mode AS Demo.OperationalData.Reason.OPModel.Types.WeightingMode
 ```
 
-`decimal(18,6)` 的总精度为 18，小数位为 6。`DateTime` 表示时间点，`TimeSpan` 表示时长。示例使用字符串逻辑键。**当前证据限制：** 对 `decimal` 能否作为逻辑键，现有资料的描述有出入；使用这一组合前须在目标 Studio 版本验证。
+`decimal(18,6)` 的总精度为 18，小数位为 6。`DateTime` 表示时间点，`TimeSpan` 表示时长。示例使用字符串逻辑键。若要把 `decimal` 作为逻辑键，先在目标 Studio 版本验证该组合。
 
 ### Facet 扩展已有实体
 
-**项目事实：** `BasicData.MSModel` 引用了 `UDM_MS.MSModel`。它在自己的 `Model/DataModel/DataModel.ul` 中为来源实体 `BillOfMaterialsItem` 定义了扩展。下面保留业务声明，模型标识由 Studio 管理。
+**设计建议：** 下面假设示例主数据模型已引用 UDM_MS.MSModel，在自身 Model/DataModel/DataModel.ul 中为 BillOfMaterialsItem 声明扩展。模型标识以 Studio 生成值为准。
 
 ```text
 FACET BillOfMaterialsItemExtension EXTENDS BillOfMaterialsItem
@@ -230,21 +263,21 @@ platform.Submit(item);
 | FBExtAp，复用宿主已公开的实体 | `ProjectionQuery<宿主实体>()` | 宿主 POM 的 `.DataModel.ReadingModel` | 宿主包的 `.PublicModel.dll` |
 | FBExtAp，读扩展新增的实体链接或本地读模型 | `ProjectionQuery<扩展生成类>()` | 扩展 POM 的 `.DataModel.ReadingModel` | 扩展模型生成的 `.PublicModel.dll` |
 
-**同域示例。** 以下在 `ProductionData` 中对同一个 `InteroperationConfiguration` 分别使用两种模型。类型短名相同，可在文件顶部给命名空间起别名。第一种写法见项目更新命令，第二种按同域投影规则展开。
+**同域示例。** 以下在 `SettingsLibrary` 中对同一个 `ConfigurationEntry` 分别使用两种模型。类型短名相同，可在文件顶部给命名空间起别名。第一种写法见项目更新命令，第二种按同域投影规则展开。
 
 ```csharp
-using Tx = Demo.Integration.OperationalData.ProductionData.OPModel.DataModel;
-using Read = Demo.Integration.OperationalData.ProductionData.OPModel.DataModel.ProjectionModel;
+using Tx = Demo.Integration.OperationalData.SettingsLibrary.OPModel.DataModel;
+using Read = Demo.Integration.OperationalData.SettingsLibrary.OPModel.DataModel.ProjectionModel;
 
 // 以下放在 CommandHandler 方法体内
 var id = command.Id;
-var entity = platform.Query<Tx.IInteroperationConfiguration>().FirstOrDefault(x => x.Id == id);
-var projection = platform.ProjectionQuery<Read.IInteroperationConfiguration>().FirstOrDefault(x => x.Id == id);
+var entity = platform.Query<Tx.IConfigurationEntry>().FirstOrDefault(x => x.Id == id);
+var projection = platform.ProjectionQuery<Read.IConfigurationEntry>().FirstOrDefault(x => x.Id == id);
 ```
 
 同一根命令链在 `Submit` 后需要立即回读或修改实体时，用事务模型的 `Query`。投影在该事务外读取，只用于读，无法确认本事务刚创建的记录。事务接口与投影接口即使短名相同，混用也可能直到运行时才报错。
 
-**跨域示例。** 功能块 `ProductionData`（OP）同时读取 MS 的物料和 RF 的单位。以下用教学命令 `ResolveUnit` 表示调用方，物料有多个修订时按请求修订筛选。
+**跨域示例。** 功能块 `SettingsLibrary`（OP）同时读取 MS 的物料和 RF 的单位。以下用教学命令 `ResolveUnit` 表示调用方，物料有多个修订时按请求修订筛选。
 
 ```csharp
 using MS = Siemens.SimaticIT.MasterData.MAT_MS.MSModel.DataModel.ProjectionModel;
@@ -253,10 +286,14 @@ using RF = Siemens.SimaticIT.ReferenceData.UDM_RF.RFModel.DataModel.ProjectionMo
 // OperationalData CommandHandler 方法体
 var materials = platform.ProjectionQuery<MS.IMaterial>().Where(x => x.NId == command.MaterialNId);
 if (!string.IsNullOrEmpty(command.MaterialRevision))
+{
     materials = materials.Where(x => x.Revision == command.MaterialRevision);
+}
 var material = materials.FirstOrDefault();
 if (material == null)
-    return new ResolveUnit.Response(new ExecutionError(-1, "未找到物料"));
+{
+    return new ResolveUnit.Response(new ExecutionError(ExampleErrorCodes.MaterialMissing, "未找到物料"));
+}
 var unit = platform.ProjectionQuery<RF.IUoM>().FirstOrDefault(x => x.NId == material.UoMNId);
 ```
 
@@ -265,9 +302,9 @@ var unit = platform.ProjectionQuery<RF.IUoM>().FirstOrDefault(x => x.NId == mate
 **FBApp 示例。** 独立 App 的复合命令按输入编号查配置，使用本 App 的读模型。
 
 ```csharp
-using AppRead = Demo.Integration.AdapterApp.AdapterApp.POMModel.DataModel.ReadingModel;
+using AppRead = Demo.Integration.SettingsApp.SettingsApp.POMModel.DataModel.ReadingModel;
 // 在 FBApp 的复合命令方法中
-var config = platform.ProjectionQuery<AppRead.InteroperationConfiguration>().FirstOrDefault(x => x.NId == command.NId);
+var config = platform.ProjectionQuery<AppRead.ConfigurationEntry>().FirstOrDefault(x => x.NId == command.NId);
 ```
 
 FBLibrary 用同域事务模型的 `Query<IReason>()` 加载可更新实体。FBApp 和 FBExtAp 在复合命令中用 `platform.ProjectionQuery<T>()` 读取具体类，写入通过 Command 进入所属功能块。在 Reading Function 中，使用执行壳提供的 `Platform` 查询并返回结果。
@@ -285,42 +322,46 @@ var reason = platform.Query<IReason>().FirstOrDefault(x => x.NId == nid);
 
 ### Command 的代码生成与项目接入
 
-**项目事实：** 单条配置新增命令由 `ProductionData` 定义，独立 App `AdapterApp` 通过 Alias 发布。下面保留工程结构，用 `CreateConfigurationEntry` 演示源命令名及由它生成的文件名。
+**设计建议：** 以配置条目为例。由 SettingsLibrary 定义单条新增命令 CreateConfigurationEntry，独立应用 SettingsApp 通过 Alias 发布。以下用虚构的工程目录说明生成文件的分工。
 
 ```text
-FunctionalBlocks/ProductionData/
-├── ProductionData.sln
-└── ProductionData/
-    ├── ProductionData.OPModel/
-    │   ├── ProductionData.OPModel.umproj
+FunctionalBlocks/SettingsLibrary/
+├── SettingsLibrary.sln
+└── SettingsLibrary/
+    ├── SettingsLibrary.OPModel/
+    │   ├── SettingsLibrary.OPModel.umproj
     │   └── Model/
     │       ├── DataModel/DataModel.ul
     │       ├── Type/Type.ul
     │       └── Command/Command.ul                 ← 声明命令、输入和响应
-    └── ProductionData.CommandHandler/           ← 实现该命令的类库
-        ├── ProductionData.CommandHandler.csproj
-        └── ProductionData.OPModel/Commands/
+    └── SettingsLibrary.CommandHandler/           ← 实现该命令的类库
+        ├── SettingsLibrary.CommandHandler.csproj
+        └── SettingsLibrary.OPModel/Commands/
             ├── CreateConfigurationEntryHandler.cs          ← 写业务逻辑
             └── CreateConfigurationEntryHandlerExecution.cs ← 生成的执行壳
 
-Projects/AdapterApp/AdapterApp/
-└── AdapterApp.POMModel/Model/Alias/Alias.ul   ← PUBLISH COMMAND
+Projects/SettingsApp/SettingsApp/
+└── SettingsApp.POMModel/Model/Alias/Alias.ul   ← PUBLISH COMMAND
 ```
 
 #### 为哪个命令生成文件
 
-从目标模型的 `Command.ul` 找到 `COMMAND` 的源名，并在整个目标类库（含业务子目录）搜索 `<源名>HandlerShell` 和对应的编译项。按下表选择产物。文件名取源命令名，命名空间取声明命令的**模型**。同一包里，Handler 类库的 `RootNamespace` 与命令模型的命名空间也可能不同。
+从目标模型的 `Command.ul` 找到声明，并在整个目标类库（含业务子目录）搜索 `<声明名>HandlerShell` 和对应编译项。普通和复合命令用源命令名，预检查和后置动作用扩展名。命名空间取声明该构件的**模型**，可能与 Handler 类库的 `RootNamespace` 不同。
 
 | 模型中的声明 | C# 文件的位置 | 执行壳 |
 |---|---|---|
 | FBLibrary 自有 `COMMAND` | 功能块的 `<包>.CommandHandler/<模型项目>/Commands/` | `ICommandHandler`，`Execute(IUnifiedSdk, ICommand)` |
 | FBApp 或 FBExtAp 自有 `[Composite] COMMAND` | 声明命令的 App 或扩展自己的 `CommandHandler/<POM项目>/Commands/` | `ICompositeCommandHandler`，`Execute(IUnifiedSdkComposite, ICommand)` |
+| 功能块 `PRECHECK P OF B` | `CommandHandler/<模型项目>/PreChecks/<基础命令名>/` | `IPreCheckHandler`，`Execute(IUnifiedSdkPreCheck, ICommand)` |
+| 功能块 `POSTCOMMAND A OF B` | `CommandHandler/<模型项目>/PostActions/<基础命令名>/` | `IPostCommandHandler`，`Execute(IUnifiedSdk, ICommand, Response)` |
 | `Alias.ul` 里仅有 `PUBLISH COMMAND … AS …` | 修改发布模型即可，复用来源命令的文件 | 沿别名追到源命令；扩展发布到宿主也适用 |
+
+**扩展已有命令时**直接按[专用文件对](references/command-extensions.md)处理。以下 `GetCommandType()` 模板只用于普通和复合命令。
 
 **生成时按工作区现状处理。**
 
 - **能运行模型工具链。** 先生成声明命令的 `.umproj` 或 `.pmproj`，取得与当前 UL 匹配的 `.Commands.dll` 和处理程序模板，再将选定模板导入所属 CommandHandler 类库。模型编译和 Handler 导入是两项独立操作。只有 DLL 时，仍需核对两份源文件及编译项是否已经落位。
-- **仅有源码。** 已确定声明和归属时，选同一类库、同一种命令的一对现有文件作模板，按下例直接生成缺少的 C# 文件及编译项，再填写业务方法。同步替换命名空间、源命令类型、响应类型、局部类名、执行转发和 `GetCommandType()`。契约类及嵌套 `.Response` 由模型编译器提供；若缺目标程序集，交付中区分“源码已生成”和“待用模型工具链构建”。
+- **仅有源码。** 已确定声明和归属时，优先核对同一类库、同一种命令的现有文件，缺少对照时直接用下方相应的内置模板生成缺少的 C# 文件及编译项，再填写业务方法。同步替换命名空间、源命令类型、响应类型、局部类名、执行转发和 `GetCommandType()`。契约类及嵌套 `.Response` 由模型编译器提供；若缺目标程序集，交付中区分“源码已生成”和“待用模型工具链构建”。
 - **重复执行或契约有变。** 已有完整文件对时，只改任务要求的业务逻辑。只有一份时，保留现有文件及其中的实现，补齐另一半。UL 输入输出已变时，刷新模型契约并对照新签名调整受影响代码。若旧代码在业务子目录，沿用原位置，每个源文件只纳入编译一次。
 
 #### 从 UL 生成业务文件和执行文件
@@ -356,20 +397,28 @@ using Siemens.SimaticIT.Handler;
 using Siemens.SimaticIT.Unified;
 using Siemens.SimaticIT.Unified.Common;
 using Siemens.SimaticIT.Unified.Common.Information;
-using Demo.Integration.OperationalData.ProductionData.OPModel.DataModel;
+using Demo.Integration.OperationalData.SettingsLibrary.OPModel.DataModel;
 
-namespace Demo.Integration.OperationalData.ProductionData.OPModel.Commands
+namespace Demo.Integration.OperationalData.SettingsLibrary.OPModel.Commands
 {
+    /// <summary>
+    /// 新增一条接口配置。
+    /// </summary>
     [Handler(HandlerCategory.BasicMethod)]
     public partial class CreateConfigurationEntryHandlerShell
     {
+        /// <summary>
+        /// 校验配置编号并提交配置，返回新记录标识。
+        /// </summary>
         [HandlerEntryPoint]
         private CreateConfigurationEntry.Response CreateConfigurationEntryHandler(CreateConfigurationEntry command)
         {
             if (string.IsNullOrWhiteSpace(command.NId))
-                return new CreateConfigurationEntry.Response { Error = new ExecutionError(-1, "配置编号必填") };
+            {
+                return new CreateConfigurationEntry.Response(new ExecutionError(ExampleErrorCodes.MissingNumber, "配置编号必填"));
+            }
 
-            var entity = platform.Create<IInteroperationConfiguration>();
+            IConfigurationEntry entity = platform.Create<IConfigurationEntry>();
             entity.NId = command.NId;
             entity.Provider = command.Provider;
             entity.Name = command.Name;
@@ -377,7 +426,7 @@ namespace Demo.Integration.OperationalData.ProductionData.OPModel.Commands
             entity.Timeout = command.Timeout;
             entity.Creator = platform.Principal.Identity.Name;
             platform.Submit(entity);
-            return new CreateConfigurationEntry.Response { Id = entity.Id };
+            return new CreateConfigurationEntry.Response() { Id = entity.Id };
         }
     }
 }
@@ -389,7 +438,7 @@ namespace Demo.Integration.OperationalData.ProductionData.OPModel.Commands
 using Siemens.SimaticIT.Unified;
 using Siemens.SimaticIT.Unified.Common;
 
-namespace Demo.Integration.OperationalData.ProductionData.OPModel.Commands
+namespace Demo.Integration.OperationalData.SettingsLibrary.OPModel.Commands
 {
     public partial class CreateConfigurationEntryHandlerShell : ICommandHandler
     {
@@ -437,18 +486,31 @@ public partial class DemoConfigExApp_CloneProfileHandlerShell : ICompositeComman
 
 ```xml
 <ItemGroup>
-  <Reference Include="Demo.Integration.OperationalData.ProductionData.OPModel">
-    <HintPath>..\ProductionData.OPModel\bin\Demo.Integration.OperationalData.ProductionData.OPModel.dll</HintPath>
+  <Reference Include="Demo.Integration.OperationalData.SettingsLibrary.OPModel">
+    <HintPath>..\SettingsLibrary.OPModel\bin\Demo.Integration.OperationalData.SettingsLibrary.OPModel.dll</HintPath>
   </Reference>
-  <Reference Include="Demo.Integration.OperationalData.ProductionData.OPModel.Commands">
-    <HintPath>..\ProductionData.OPModel\bin\Demo.Integration.OperationalData.ProductionData.OPModel.Commands.dll</HintPath>
+  <Reference Include="Demo.Integration.OperationalData.SettingsLibrary.OPModel.Commands">
+    <HintPath>..\SettingsLibrary.OPModel\bin\Demo.Integration.OperationalData.SettingsLibrary.OPModel.Commands.dll</HintPath>
   </Reference>
-  <Compile Include="ProductionData.OPModel\Commands\CreateConfigurationEntryHandler.cs" />
-  <Compile Include="ProductionData.OPModel\Commands\CreateConfigurationEntryHandlerExecution.cs" />
+  <Compile Include="SettingsLibrary.OPModel\Commands\CreateConfigurationEntryHandler.cs" />
+  <Compile Include="SettingsLibrary.OPModel\Commands\CreateConfigurationEntryHandlerExecution.cs" />
 </ItemGroup>
 ```
 
 先核对 `GetCommandType()`、`Execute` 中的强转、业务方法参数、嵌套 `.Response` 是否都指向同一个源命令，再检查两份文件是否属于同一个命名空间和局部类。构建顺序为模型 → Handler 类库 → 所属 Installer。模型项目依赖 OP 的 DSL targets，类库依赖平台 SDK 和模型输出；已有项目还声明了 `CommandHandler.coutput`，沿用项目的工具链配置。只有源码可用时，记录已核对的接线及实际缺失的构建依赖。能运行平台时，再从公开入口发送一条请求，核对业务入口命中、响应和持久化结果。
+
+### 预检查 PreChecks 与后置动作 PostActions
+
+**通用规则：** 以 `SetWorkOrderStatus` 为例，按基础命令全名检索 `OF` 声明，分别列出预检和后置动作，核对业务分支、启用范围与执行顺序。执行阶段由 UL 关键字决定。
+
+| 选择 | 业务入口（B 表示基础命令） | 执行要点 |
+|---|---|---|
+| `PRECHECK P OF B` | `PreCheckResponse PHandler(B command)` | 只读，已启用的预检全部通过才执行基础命令。`FailAndProceed` 只允许继续做后续预检。 |
+| `POSTCOMMAND A OF B` | `B.Response AHandler(B command, B.Response response)` | 基础命令返回业务错误也会进入后置链。仅成功时执行的逻辑应先检查 `response.Succeeded`。基础命令抛异常时跳过后置链。 |
+
+两类执行壳均以 `HandlerExecution` 绑定**扩展全名**，`GetBaseCommandType()` 返回**基础命令类型**。文件夹名 `PostActions` 对应 UL 关键字 `POSTCOMMAND` 和枚举 `PostCommand`。源命令、发布别名和扩展分别核对，页面仍调用原公开命令。
+
+按[从 UL 声明到现场验收](references/command-extensions.md)核对可扩展范围、`[Optional]`、四份 C# 样例、编译项、Solution Studio 配置和失败回滚。后置动作仍可能导致当前事务失败，向外部系统发送通知要单独处理提交时机、重复请求和补偿。
 
 ### 根命令与复合命令的提交范围
 
@@ -467,7 +529,9 @@ public partial class DemoConfigExApp_CloneProfileHandlerShell : ICompositeComman
 ```csharp
 var result = platform.CallCommand<InsertRecordBatch, InsertRecordBatch.Response>(batch);
 if (!result.Succeeded)
+{
     return new SubmitTaskRecord.Response(result.Error);
+}
 ```
 
 FBApp 与 FBExtAp 的完整对照见下文两个复合命令示例。验证事务边界时，同时检查外层响应和每个根命令执行后的业务数据。
@@ -476,10 +540,10 @@ FBApp 与 FBExtAp 的完整对照见下文两个复合命令示例。验证事�
 
 ### FBApp 用 POM 公开实体和 Facet
 
-**项目事实：** `InteroperationConfiguration` 定义在 `ProductionData.OPModel/Model/DataModel/DataModel.ul`。消费方 `AdapterApp.POMModel/Model/Project.config` 的 `References` 记录了 `ProductionData.OPModel`、版本 `01.00.00` 和域 `OperationalData`。将来源包中的实体导入 POM 后，App 的 `Model/DataModel/DataModel.ul` 生成以下声明。
+**设计建议：** 假设 `ConfigurationEntry` 定义在 `SettingsLibrary.OPModel/Model/DataModel/DataModel.ul`。消费方 `SettingsApp.POMModel/Model/Project.config` 的 `References` 记录了 `SettingsLibrary.OPModel`、版本 `01.00.00` 和域 `OperationalData`。将来源包中的实体导入 POM 后，App 的 `Model/DataModel/DataModel.ul` 生成以下声明。
 
 ```text
-ENTITYLINK InteroperationConfiguration TO Demo.Integration.OperationalData.ProductionData.OPModel.DataModel.InteroperationConfiguration
+ENTITYLINK ConfigurationEntry TO Demo.Integration.OperationalData.SettingsLibrary.OPModel.DataModel.ConfigurationEntry
 ```
 
 `ENTITYLINK` 左侧是 App 公开的名称，`TO` 右侧是来源全名。同名实体按来源区分，并在 App 中分配唯一公开名。可见的一对多关系从多端导入时还需一端，可见的多对多关系需要两端。消费方需要 BOM 扩展时须显式导入 Facet，这会带入根父实体；仅导入父实体还需另选其子 Facet。生成并部署 App 后，用该 App 的 `$metadata` 核对实际公开的实体集、字段和导航，再回读已写入的值。
@@ -489,18 +553,18 @@ ENTITYLINK InteroperationConfiguration TO Demo.Integration.OperationalData.Produ
 `Model/Alias/Alias.ul` 把公开名绑定到功能块源命令。下面的教学声明把单条新增命令公开为 `AddConfiguration`，另外两条分别公开更新和删除操作。每个别名直接复用对应功能块的 Handler。
 
 ```text
-PUBLISH COMMAND Demo.Integration.OperationalData.ProductionData.OPModel.Commands.CreateConfigurationEntry AS AddConfiguration
-PUBLISH COMMAND Demo.Integration.OperationalData.ProductionData.OPModel.Commands.UpdateConfigurationEntry AS EditConfigurationEntry
-PUBLISH COMMAND Demo.Integration.OperationalData.ProductionData.OPModel.Commands.DeleteConfigurationEntry AS RemoveConfigurationEntry
+PUBLISH COMMAND Demo.Integration.OperationalData.SettingsLibrary.OPModel.Commands.CreateConfigurationEntry AS AddConfiguration
+PUBLISH COMMAND Demo.Integration.OperationalData.SettingsLibrary.OPModel.Commands.UpdateConfigurationEntry AS EditConfigurationEntry
+PUBLISH COMMAND Demo.Integration.OperationalData.SettingsLibrary.OPModel.Commands.DeleteConfigurationEntry AS RemoveConfigurationEntry
 ```
 
 #### FBApp 首次开发：登记一组配置
 
 **设计建议：** 页面一次提交多个配置编号，外层 `RegisterConfigurations` 遍历输入，每个编号调用一次功能块新增命令。同域整批必须原子保存时，应另建一个功能块批量根命令。本例用于允许逐条提交、能够按编号回查的场景。
 
-1. 已有独立 App 时在其 `.pmproj` 中建模；空目录起步用 Project Studio 的 App 模板。本例以 `AdapterApp.POMModel` 为载体，核对 `ProjectKind=Pom`、`FunctionalBlockType=Project`，并引用包含 `CreateConfigurationEntry` 的功能块包版本。
+1. 已有独立 App 时在其 `.pmproj` 中建模；空目录起步用 Project Studio 的 App 模板。本例以 `SettingsApp.POMModel` 为载体，核对 `ProjectKind=Pom`、`FunctionalBlockType=Project`，并引用包含 `CreateConfigurationEntry` 的功能块包版本。
 2. 在 `Model/Command/Command.ul` 声明下面的**外层**复合命令。在 `Model/Alias/Alias.ul` 使用上面已有的 `PUBLISH COMMAND …CreateConfigurationEntry AS AddConfiguration`。这条别名为**内层**调用生成 `.Commands.Published.AddConfiguration`。外层作为 POM 自有命令直接使用声明名，页面的提交目标是 `RegisterConfigurations`。
-3. 生成 POM，再把外层命令导入 `AdapterApp.CommandHandler`。在类库的 `AdapterApp.POMModel/Commands/` 核对 `RegisterConfigurationsHandler.cs` 和 `RegisterConfigurationsHandlerExecution.cs`。业务入口如下；两份文件采用 POM 的 `.Commands` 命名空间。
+3. 生成 POM，再把外层命令导入 `SettingsApp.CommandHandler`。在类库的 `SettingsApp.POMModel/Commands/` 核对 `RegisterConfigurationsHandler.cs` 和 `RegisterConfigurationsHandlerExecution.cs`。业务入口如下；两份文件采用 POM 的 `.Commands` 命名空间。
 
 ```text
 [Composite]
@@ -511,24 +575,32 @@ WITH
 ```
 
 ```csharp
-using PublishedWrites = Demo.Integration.AdapterApp.AdapterApp.POMModel.Commands.Published;
+using PublishedWrites = Demo.Integration.SettingsApp.SettingsApp.POMModel.Commands.Published;
 
 // 在 RegisterConfigurationsHandlerShell 中，沿用模板的 System.Linq 及 SDK 引用。
+/// <summary>
+/// 按请求顺序登记配置，子命令失败时结束本次调用。
+/// </summary>
 [HandlerEntryPoint]
 private RegisterConfigurations.Response RegisterConfigurationsHandler(RegisterConfigurations command)
 {
     if (command.NIds == null || !command.NIds.Any() ||
         command.NIds.Any(id => string.IsNullOrWhiteSpace(id) || id.Length > 255))
-        return new RegisterConfigurations.Response(new ExecutionError(-1, "配置编号缺失或过长"));
+    {
+        return new RegisterConfigurations.Response(new ExecutionError(ExampleErrorCodes.InvalidNumber, "配置编号缺失或过长"));
+    }
 
     foreach (var id in command.NIds)
     {
-        var request = new PublishedWrites.AddConfiguration { NId = id };
+        var request = new PublishedWrites.AddConfiguration() { NId = id };
         var result = platform.CallCommand<PublishedWrites.AddConfiguration, PublishedWrites.AddConfiguration.Response>(request);
         if (!result.Succeeded)
+        {
             return new RegisterConfigurations.Response(
-                new ExecutionError(-2, $"新增 {id} 失败：{result.Error.ErrorMessage}"));
+                new ExecutionError(ExampleErrorCodes.CreateFailed, $"新增 {id} 失败：{result.Error.ErrorMessage}"));
+        }
     }
+
     return new RegisterConfigurations.Response();
 }
 ```
@@ -536,7 +608,7 @@ private RegisterConfigurations.Response RegisterConfigurationsHandler(RegisterCo
 执行文件沿用“从 UL 生成业务文件和执行文件”的复合壳。用 `IUnifiedSdkComposite` 注入上下文，`GetCommandType()` 返回 `typeof(RegisterConfigurations)`，`Execute` 将参数强转为相同外层类型并调用 `RegisterConfigurationsHandler`。如果注册成 `AddConfiguration`，即使子命令能编译，平台也无法按外层类型正确分派。
 
 ```http
-POST /sit-svc/Application/AdapterApp/odata/RegisterConfigurations
+POST /sit-svc/Application/SettingsApp/odata/RegisterConfigurations
 Content-Type: application/json
 
 {"command":{"NIds":["CFG-A","CFG-B"]}}
@@ -544,21 +616,21 @@ Content-Type: application/json
 
 ### FBExtAp 怎样引用实体
 
-先检查宿主 POM 已经公开了什么。**项目事实：** 配置扩展自己的 `Model/DataModel/DataModel.ul` 只有版本声明，其 Handler 仍能通过宿主 `Configuration.PRPOMModel.DataModel.ReadingModel` 查询 `ConfigurationAppDomain`。物料扩展则在自己的 DataModel 中用 `ENTITYLINK` 把 `BasicData.MSModel` 的实体公开为 `MaterialExApp_MaterialSpecificationExpand`。
+先检查宿主 POM 已经公开了什么。已公开的类型从宿主 ReadingModel 读取。缺少的实体可由扩展引用来源包并通过 ENTITYLINK 公开，核对实体别名和宿主部署后的元数据。
 
 工单扩展中两种来源可以并用。以下保留模型名，省略 Studio 标识。链接左侧决定扩展生成的 C# 类型名，右侧指向拥有该实体的功能块。
 
 ```text
-ENTITYLINK OrderExApp_MaterialProperty TO Siemens.SimaticIT.MasterData.MAT_MS.MSModel.DataModel.MaterialProperty
+ENTITYLINK DemoStepsExApp_MaterialProperty TO Siemens.SimaticIT.MasterData.MAT_MS.MSModel.DataModel.MaterialProperty
 ```
 
 ```csharp
 using HostRead = Siemens.SimaticIT.UAPI.PICore.PICore.PIPOMModel.DataModel.ReadingModel;
-using ExtRead = Demo.PICoreEx.PICore.OrderExApp.POMModel.DataModel.ReadingModel;
+using ExtRead = Demo.PICoreEx.PICore.DemoStepsExApp.POMModel.DataModel.ReadingModel;
 
 // 在扩展 CommandHandler 中，orderId 和 materialId 为已取得的 Guid。
 var order = platform.ProjectionQuery<HostRead.WorkOrder>().FirstOrDefault(x => x.Id == orderId);
-var properties = platform.ProjectionQuery<ExtRead.OrderExApp_MaterialProperty>()
+var properties = platform.ProjectionQuery<ExtRead.DemoStepsExApp_MaterialProperty>()
     .Where(x => x.Material_Id == materialId).ToList();
 ```
 
@@ -598,25 +670,35 @@ using Writes = Demo.ReferenceData.Profile.RFModel.Commands;
 using PublishedWrites = Demo.ConfigEx.Configuration.DemoConfigExApp.POMModel.Commands.Published;
 
 // 在扩展的 DemoConfigExApp_CloneProfileHandlerShell 中。
+/// <summary>
+/// 复制配置并分配目标分组。
+/// </summary>
 [HandlerEntryPoint]
 private DemoConfigExApp_CloneProfile.Response DemoConfigExApp_CloneProfileHandler(
     DemoConfigExApp_CloneProfile command)
 {
     if (string.IsNullOrWhiteSpace(command.SourceNId) || string.IsNullOrWhiteSpace(command.TargetNId)
+    {
         || string.IsNullOrWhiteSpace(command.GroupNId))
-        return new DemoConfigExApp_CloneProfile.Response(new ExecutionError(-1, "源编号、目标编号和分组必填"));
+        return new DemoConfigExApp_CloneProfile.Response(new ExecutionError(ExampleErrorCodes.MissingProfileKeys, "源编号、目标编号和分组必填"));
+    }
 
-    var copy = new Writes.CloneProfile { SourceNId = command.SourceNId, NId = command.TargetNId };
+    var copy = new Writes.CloneProfile() { SourceNId = command.SourceNId, NId = command.TargetNId };
     var created = platform.CallCommand<Writes.CloneProfile, Writes.CloneProfile.Response>(copy);
     if (!created.Succeeded)
+    {
         return new DemoConfigExApp_CloneProfile.Response(created.Error);
+    }
 
-    var assign = new PublishedWrites.DemoConfigExApp_SetProfileGroup { NId = command.TargetNId, GroupNId = command.GroupNId };
+    var assign = new PublishedWrites.DemoConfigExApp_SetProfileGroup() { NId = command.TargetNId, GroupNId = command.GroupNId };
     var grouped = platform.CallCommand<PublishedWrites.DemoConfigExApp_SetProfileGroup,
         PublishedWrites.DemoConfigExApp_SetProfileGroup.Response>(assign);
     if (!grouped.Succeeded)
+    {
         return new DemoConfigExApp_CloneProfile.Response(
-            new ExecutionError(-2, $"配置 {command.TargetNId} 已复制，设置分组失败：{grouped.Error.ErrorMessage}"));
+            new ExecutionError(ExampleErrorCodes.AssignGroupFailed, $"配置 {command.TargetNId} 已复制，设置分组失败：{grouped.Error.ErrorMessage}"));
+    }
+
     return new DemoConfigExApp_CloneProfile.Response();
 }
 ```
@@ -634,7 +716,7 @@ Content-Type: application/json
 
 | 页面入口 | `.mdui` 的 `commandRef.app / command / fullName` |
 |---|---|
-| 独立 App | `AdapterApp` / `RegisterConfigurations` / `Demo.Integration.AdapterApp.AdapterApp.POMModel.Commands.RegisterConfigurations` |
+| 独立 App | `SettingsApp` / `RegisterConfigurations` / `Demo.Integration.SettingsApp.SettingsApp.POMModel.Commands.RegisterConfigurations` |
 | 配置扩展 | `Configuration` / `DemoConfigExApp_CloneProfile` / `Demo.ConfigEx.Configuration.DemoConfigExApp.POMModel.Commands.DemoConfigExApp_CloneProfile` |
 
 AngularJS Screen 的保存按钮从表单取值，调用以下对应方法。注入的服务名为 `common.services.runtime.backendService`。运行库根据 `appName` 选服务，按 `commandName` 拼路径，将 `params` 包一层 `command`。命令从 `result.data.Succeeded` 判断业务结果。缺失结果与网络异常均保留输入并回查，确认部分提交范围后再处理。
@@ -653,7 +735,7 @@ function submitComposite(api, appName, commandName, params) {
 }
 
 function registerConfigurations(api, selectedNIds) {
-    return submitComposite(api, 'AdapterApp', 'RegisterConfigurations', {NIds: selectedNIds});
+    return submitComposite(api, 'SettingsApp', 'RegisterConfigurations', {NIds: selectedNIds});
 }
 
 function cloneProfile(api, sourceNId, targetNId, groupNId) {
@@ -673,14 +755,14 @@ function cloneProfile(api, sourceNId, targetNId, groupNId) {
 
 ### Reading Function 的代码生成与项目接入
 
-**项目事实：** `AdapterApp` 有一个按工作中心查询相邻库区的读取函数。下文用教学名 `ListRelatedZones` 展示模型、生成目录、查询逻辑和请求。
+**设计建议：** 以独立应用按工作中心查询相邻库区为例，用 ListRelatedZones 展示模型、生成目录、查询逻辑和请求。
 
 **首次建模先选 POM。** 已有 App 时打开持有函数的 `.pmproj`。空目录起步时，独立 App 用目标 OP 版本的 App 模板，扩展则用 App 扩展模板并绑定宿主包及版本。核对 `Model/Project.config` 和 `.pmproj` 的模型身份，在 `Model/ReadingFunction/ReadingFunction.ul` 追加声明，并检查该路径已列为模型工程的 `Content`。沿用目标工程的 DSL 版本，由 Studio 生成新元素标识。下面以两个教学函数分别贯穿模型、Handler 和页面。
 
 | 用例 | 声明及生成函数的 POM | 查询类型来源 | 页面服务及公开名 |
 |---|---|---|---|
-| 按选中的工作中心列出库区 | `AdapterApp.POMModel`，`Pom / Project` | 确认设备和图关系已通过 `ENTITYLINK` 纳入本 App POM，使用其 PublicModel 的具体类 | `AdapterApp / ListRelatedZones` |
-| 按宿主页面选中的工单列出工序 | `OrderExApp.POMModel`，`PomExtension / ExtendedProject` | 扩展引用的宿主 PICore PublicModel 提供 `WorkOrderOperation` | `PICore / OrderExApp_ListOrderSteps` |
+| 按选中的工作中心列出库区 | `SettingsApp.POMModel`，`Pom / Project` | 确认设备和图关系已通过 `ENTITYLINK` 纳入本 App POM，使用其 PublicModel 的具体类 | `SettingsApp / ListRelatedZones` |
+| 按宿主页面选中的工单列出工序 | `DemoStepsExApp.POMModel`，`PomExtension / ExtendedProject` | 扩展引用的宿主 PICore PublicModel 提供 `WorkOrderOperation` | `PICore / DemoStepsExApp_ListOrderSteps` |
 
 发布前构建 POM、读取函数类库及引用两者的 Installer。部署对应 App 包或扩展包后，在各自的 `/sit-svc/Application/<服务名>/odata/$metadata` 核对函数公开名。
 
@@ -695,22 +777,22 @@ function cloneProfile(api, sourceNId, targetNId, groupNId) {
 | 调用宿主或其他 App 已公开的函数 | 沿用已有读取入口；只增加调用方时，无需生成新的 Handler 文件对。 |
 
 ```text
-Projects/AdapterApp/
-├── AdapterApp.sln
-└── AdapterApp/
-    ├── AdapterApp.POMModel/
-    │   ├── AdapterApp.POMModel.pmproj
+Projects/SettingsApp/
+├── SettingsApp.sln
+└── SettingsApp/
+    ├── SettingsApp.POMModel/
+    │   ├── SettingsApp.POMModel.pmproj
     │   └── Model/
     │       ├── ReadingFunction/ReadingFunction.ul   ← 函数名、INPUT、OUTPUT
     │       └── DataModel/DataModel.ul               ← 本例查询的两个实体链接
-    └── AdapterApp.ReadingFunctionHandler/         ← 实现读取函数的 C# 类库
-        ├── AdapterApp.ReadingFunctionHandler.csproj
-        └── AdapterApp.POMModel/ReadingFunctions/
+    └── SettingsApp.ReadingFunctionHandler/         ← 实现读取函数的 C# 类库
+        ├── SettingsApp.ReadingFunctionHandler.csproj
+        └── SettingsApp.POMModel/ReadingFunctions/
             ├── ListRelatedZonesHandler.cs          ← 在这里写查询
             └── ListRelatedZonesHandlerExecution.cs ← 平台调用入口
 ```
 
-`Model/ReadingFunction/ReadingFunction.ul` 定义输入和至少一个输出。输出引用设备配置的编号和名称类型。`StroageZoneName` 保留源契约的字段拼写。下例省略函数自身的标识，新建时由 Studio 分配。
+`Model/ReadingFunction/ReadingFunction.ul` 定义输入和至少一个输出。输出引用设备配置的编号和名称类型。`StorageZoneName` 与示例中的返回类型保持一致。模型元素标识和引用标识已省略，由 Studio 根据目标模型和已引用类型生成。
 
 ```text
 READING FUNCTION ListRelatedZones
@@ -721,10 +803,8 @@ INPUT
 OUTPUT
     [Optional]
     [Length = Max]
-    [@GuidRef(ac738ed8-106a-493a-b34b-74ca1d725a2e, 226c1439-0406-447d-8d10-19b2ad0d7f77)]
     StorageZoneNId AS Siemens.SimaticIT.MasterData.EQU_MS.MSModel.DataModel.EquipmentConfiguration.NId
-    [@GuidRef(ac738ed8-106a-493a-b34b-74ca1d725a2e, 626b9fab-178e-4e27-996c-95fe1376a35c)]
-    StroageZoneName AS Siemens.SimaticIT.MasterData.EQU_MS.MSModel.DataModel.EquipmentConfiguration.Name
+    StorageZoneName AS Siemens.SimaticIT.MasterData.EQU_MS.MSModel.DataModel.EquipmentConfiguration.Name
 ```
 
 #### 生成或复用 Handler 文件对
@@ -747,13 +827,19 @@ using Siemens.SimaticIT.Handler;
 using Siemens.SimaticIT.Unified;
 using Siemens.SimaticIT.Unified.Common;
 using Siemens.SimaticIT.Unified.Common.Information;
-using Demo.Integration.AdapterApp.AdapterApp.POMModel.DataModel.ReadingModel;
+using Demo.Integration.SettingsApp.SettingsApp.POMModel.DataModel.ReadingModel;
 
-namespace Demo.Integration.AdapterApp.AdapterApp.POMModel.ReadingFunctions
+namespace Demo.Integration.SettingsApp.SettingsApp.POMModel.ReadingFunctions
 {
+    /// <summary>
+    /// 按工作中心查询关联库区。
+    /// </summary>
     [Handler(HandlerCategory.BasicMethod)]
     public partial class ListRelatedZonesHandlerShell
     {
+        /// <summary>
+        /// 返回授权范围内与工作中心关联的库区。
+        /// </summary>
         [HandlerEntryPoint]
         private FunctionResponse<ListRelatedZones.FunctionResponse> ListRelatedZonesHandler(
             ListRelatedZones readingFunction)
@@ -775,15 +861,16 @@ namespace Demo.Integration.AdapterApp.AdapterApp.POMModel.ReadingFunctions
                         .ToList();
                     foreach (var zone in zones)
                     {
-                        rows.Add(new ListRelatedZones.FunctionResponse
+                        rows.Add(new ListRelatedZones.FunctionResponse()
                         {
                             StorageZoneNId = zone.NId,
-                            StroageZoneName = zone.Name
+                            StorageZoneName = zone.Name
                         });
                     }
                 }
             }
-            return new FunctionResponse<ListRelatedZones.FunctionResponse> { Data = rows.AsQueryable() };
+
+            return new FunctionResponse<ListRelatedZones.FunctionResponse>() { Data = rows.AsQueryable() };
         }
     }
 }
@@ -795,7 +882,7 @@ namespace Demo.Integration.AdapterApp.AdapterApp.POMModel.ReadingFunctions
 using Siemens.SimaticIT.Unified;
 using Siemens.SimaticIT.Unified.Common;
 
-namespace Demo.Integration.AdapterApp.AdapterApp.POMModel.ReadingFunctions
+namespace Demo.Integration.SettingsApp.SettingsApp.POMModel.ReadingFunctions
 {
     public partial class ListRelatedZonesHandlerShell : IReadingFunctionHandler
     {
@@ -817,18 +904,18 @@ namespace Demo.Integration.AdapterApp.AdapterApp.POMModel.ReadingFunctions
 
 #### 接入 ReadingFunctionHandler.csproj 并验证
 
-以下摘自本例的显式编译项结构。编辑 `AdapterApp.ReadingFunctionHandler.csproj` 时，复用已有引用及其版本设置，只补缺项。`.ReadingFunctions.dll` 提供函数契约，`.PublicModel.dll` 提供本例的读模型；扩展读取宿主实体时还应核对宿主 PublicModel 的引用。
+以下摘自本例的显式编译项结构。编辑 `SettingsApp.ReadingFunctionHandler.csproj` 时，复用已有引用及其版本设置，只补缺项。`.ReadingFunctions.dll` 提供函数契约，`.PublicModel.dll` 提供本例的读模型；扩展读取宿主实体时还应核对宿主 PublicModel 的引用。
 
 ```xml
 <ItemGroup>
-  <Reference Include="Demo.Integration.AdapterApp.AdapterApp.POMModel.ReadingFunctions">
-    <HintPath>..\AdapterApp.POMModel\bin\Demo.Integration.AdapterApp.AdapterApp.POMModel.ReadingFunctions.dll</HintPath>
+  <Reference Include="Demo.Integration.SettingsApp.SettingsApp.POMModel.ReadingFunctions">
+    <HintPath>..\SettingsApp.POMModel\bin\Demo.Integration.SettingsApp.SettingsApp.POMModel.ReadingFunctions.dll</HintPath>
   </Reference>
-  <Reference Include="Demo.Integration.AdapterApp.AdapterApp.POMModel.PublicModel">
-    <HintPath>..\AdapterApp.POMModel\bin\Demo.Integration.AdapterApp.AdapterApp.POMModel.PublicModel.dll</HintPath>
+  <Reference Include="Demo.Integration.SettingsApp.SettingsApp.POMModel.PublicModel">
+    <HintPath>..\SettingsApp.POMModel\bin\Demo.Integration.SettingsApp.SettingsApp.POMModel.PublicModel.dll</HintPath>
   </Reference>
-  <Compile Include="AdapterApp.POMModel\ReadingFunctions\ListRelatedZonesHandler.cs" />
-  <Compile Include="AdapterApp.POMModel\ReadingFunctions\ListRelatedZonesHandlerExecution.cs" />
+  <Compile Include="SettingsApp.POMModel\ReadingFunctions\ListRelatedZonesHandler.cs" />
+  <Compile Include="SettingsApp.POMModel\ReadingFunctions\ListRelatedZonesHandlerExecution.cs" />
 </ItemGroup>
 ```
 
@@ -839,7 +926,7 @@ namespace Demo.Integration.AdapterApp.AdapterApp.POMModel.ReadingFunctions
 **设计建议：** 在扩展 POM 的 `Model/ReadingFunction/ReadingFunction.ul` 中声明下列教学函数。页面传入所选工单的 Id，列表显示工序编号，行键使用工序 Id。
 
 ```text
-READING FUNCTION OrderExApp_ListOrderSteps
+READING FUNCTION DemoStepsExApp_ListOrderSteps
 INPUT
     WorkOrderId AS Guid
 OUTPUT
@@ -849,27 +936,30 @@ OUTPUT
     StepNId AS string
 ```
 
-生成 `OrderExApp.POMModel.pmproj`，将模板导入扩展自己的 `OrderExApp.ReadingFunctionHandler` 类库。在类库的 `OrderExApp.POMModel/ReadingFunctions/` 下生成或复用 `OrderExApp_ListOrderStepsHandler.cs` 和 `OrderExApp_ListOrderStepsHandlerExecution.cs`。两份文件共用命名空间 `Demo.PICoreEx.PICore.OrderExApp.POMModel.ReadingFunctions`。业务文件沿用独立 App 示例中的 SDK 引用和入口特性，查询类型取自宿主。
+生成 `DemoStepsExApp.POMModel.pmproj`，将模板导入扩展自己的 `DemoStepsExApp.ReadingFunctionHandler` 类库。在类库的 `DemoStepsExApp.POMModel/ReadingFunctions/` 下生成或复用 `DemoStepsExApp_ListOrderStepsHandler.cs` 和 `DemoStepsExApp_ListOrderStepsHandlerExecution.cs`。两份文件共用命名空间 `Demo.PICoreEx.PICore.DemoStepsExApp.POMModel.ReadingFunctions`。业务文件沿用独立 App 示例中的 SDK 引用和入口特性，查询类型取自宿主。
 
 ```csharp
 using HostRead = Siemens.SimaticIT.UAPI.PICore.PICore.PIPOMModel.DataModel.ReadingModel;
 
-// 以下方法位于扩展的 OrderExApp_ListOrderStepsHandlerShell 中。
+// 以下方法位于扩展的 DemoStepsExApp_ListOrderStepsHandlerShell 中。
+/// <summary>
+/// 按工单读取宿主模型中的工序。
+/// </summary>
 [HandlerEntryPoint]
-private FunctionResponse<OrderExApp_ListOrderSteps.FunctionResponse> OrderExApp_ListOrderStepsHandler(
-    OrderExApp_ListOrderSteps readingFunction)
+private FunctionResponse<DemoStepsExApp_ListOrderSteps.FunctionResponse> DemoStepsExApp_ListOrderStepsHandler(
+    DemoStepsExApp_ListOrderSteps readingFunction)
 {
     var orderId = readingFunction.WorkOrderId;
     var steps = Platform.ProjectionQuery<HostRead.WorkOrderOperation>()
         .Where(step => step.WorkOrder_Id == orderId)
         .OrderBy(step => step.NId).ThenBy(step => step.Id)
         .Select(step => new { step.Id, step.NId }).ToList();
-    var rows = steps.Select(step => new OrderExApp_ListOrderSteps.FunctionResponse
+    var rows = steps.Select(step => new DemoStepsExApp_ListOrderSteps.FunctionResponse()
     {
         Id = step.Id,
         StepNId = step.NId
     });
-    return new FunctionResponse<OrderExApp_ListOrderSteps.FunctionResponse> { Data = rows.AsQueryable() };
+    return new FunctionResponse<DemoStepsExApp_ListOrderSteps.FunctionResponse>() { Data = rows.AsQueryable() };
 }
 ```
 
@@ -877,18 +967,18 @@ private FunctionResponse<OrderExApp_ListOrderSteps.FunctionResponse> OrderExApp_
 
 #### 页面如何绑定和调用
 
-**项目事实：** 独立 App 的库区选择器从表单的工作中心取编号；扩展的工单页面从主列表所选行取 Id。以下用教学名称展示两处 `.mdui` 局部配置。第一段放在独立 App 的库区选择字段上，工作中心变化时重新装载选项。
+**设计建议：** 示例中， 独立 App 的库区选择器从表单的工作中心取编号；扩展的工单页面从主列表所选行取 Id。以下用教学名称展示两处 `.mdui` 局部配置。第一段放在独立 App 的库区选择字段上，工作中心变化时重新装载选项。
 
 ```json
 {
-  "displayProperty": "StroageZoneName",
+  "displayProperty": "StorageZoneName",
   "valueProperty": "StorageZoneNId",
   "reloadOnChange": true,
   "readingFunctionRef": {
-    "app": "AdapterApp",
+    "app": "SettingsApp",
     "functionName": "ListRelatedZones",
     "params": {"WorkCenterNId": "action.fields.WorkCenter.NId"},
-    "fullInfo": "Demo.Integration.AdapterApp.AdapterApp.POMModel.ReadingFunctions.ListRelatedZones"
+    "fullInfo": "Demo.Integration.SettingsApp.SettingsApp.POMModel.ReadingFunctions.ListRelatedZones"
   }
 }
 ```
@@ -899,14 +989,14 @@ private FunctionResponse<OrderExApp_ListOrderSteps.FunctionResponse> OrderExApp_
 {
   "readingFunctionRef": {
     "app": "PICore",
-    "functionName": "OrderExApp_ListOrderSteps",
+    "functionName": "DemoStepsExApp_ListOrderSteps",
     "params": {"WorkOrderId": "contents.Master.selectedItem.Id"},
-    "fullInfo": "Demo.PICoreEx.PICore.OrderExApp.POMModel.ReadingFunctions.OrderExApp_ListOrderSteps"
+    "fullInfo": "Demo.PICoreEx.PICore.DemoStepsExApp.POMModel.ReadingFunctions.DemoStepsExApp_ListOrderSteps"
   }
 }
 ```
 
-**自定义 AngularJS 页。** 在已注册的 Screen 服务或控制器中注入 `common.services.runtime.backendService`。工作中心或工单的选择事件把实际值传入下列方法；在成功回调中将返回数组绑定到选择器或明细列表。快速切换主选择时只接纳当前选择的结果。失败走拒绝分支，成功的空数组表示本次没有匹配行。
+**自定义 AngularJS 页。** 以下为读取函数 API 示例。正式页面由 Screen 服务封装远程 read 调用，控制器构造参数、处理结果、更新选项与明细，快速切换时仅采纳当前选择的结果。
 
 ```js
 function readRows(backendService, request) {
@@ -920,14 +1010,14 @@ function readRows(backendService, request) {
 
 function loadZones(backendService, workCenterNId) {
     return readRows(backendService, {
-        appName: 'AdapterApp', functionName: 'ListRelatedZones',
+        appName: 'SettingsApp', functionName: 'ListRelatedZones',
         params: {WorkCenterNId: workCenterNId}
     });
 }
 
 function loadOrderSteps(backendService, workOrderId) {
     return readRows(backendService, {
-        appName: 'PICore', functionName: 'OrderExApp_ListOrderSteps',
+        appName: 'PICore', functionName: 'DemoStepsExApp_ListOrderSteps',
         params: {WorkOrderId: workOrderId}
     });
 }
@@ -936,27 +1026,27 @@ function loadOrderSteps(backendService, workOrderId) {
 `.mdui` 参数中的表达式由页面求值。手写 JS 直接给 `params` 传对象，运行库会序列化并编码为 GET 的 `@x` 参数。独立 App 的 GET 见下一节；扩展的请求如下。排查时依次核对目标服务元数据、网络请求解码后的参数、执行壳注册类型及响应 `value` 的字段。403 应显示为权限失败。
 
 ```http
-GET /sit-svc/Application/PICore/odata/OrderExApp_ListOrderSteps(function=@x)?@x=%7B%22WorkOrderId%22%3A%2240000000-0000-4000-8000-000000000001%22%7D
+GET /sit-svc/Application/PICore/odata/DemoStepsExApp_ListOrderSteps(function=@x)?@x=%7B%22WorkOrderId%22%3A%2240000000-0000-4000-8000-000000000001%22%7D
 ```
 
 ### OData 请求与响应
 
-报文以独立 App `AdapterApp` 的配置实体为例。POST 使用教学发布名 `AddConfiguration`，读取函数使用教学名 `ListRelatedZones`。实际联调时先查询已部署 App 的元数据，并使用已认证会话和专用测试数据。
+报文以独立 App `SettingsApp` 的配置实体为例。POST 使用教学发布名 `AddConfiguration`，读取函数使用教学名 `ListRelatedZones`。实际联调时先查询已部署 App 的元数据，并使用已认证会话和专用测试数据。
 
 **读取元数据和实体。** 先从元数据确认 App 公开的名称，再用 `$select` 指定要读取的字段。
 
 ```http
-GET /sit-svc/Application/AdapterApp/odata/$metadata
+GET /sit-svc/Application/SettingsApp/odata/$metadata
 ```
 
 ```http
-GET /sit-svc/Application/AdapterApp/odata/InteroperationConfiguration?$select=Id,NId&$top=1
+GET /sit-svc/Application/SettingsApp/odata/ConfigurationEntry?$select=Id,NId&$top=1
 ```
 
 **调用 Command。** 路径末尾使用 App 发布别名，参数放在小写的 `command` 内。这里的 `Timeout` 对应 `bigint`，按数值传递。
 
 ```http
-POST /sit-svc/Application/AdapterApp/odata/AddConfiguration
+POST /sit-svc/Application/SettingsApp/odata/AddConfiguration
 Content-Type: application/json
 
 {"command":{"NId":"CRUD-CHECK-01","Name":"联调配置","Timeout":60}}
@@ -967,58 +1057,60 @@ Content-Type: application/json
 **调用 Reading Function。** 将输入 `{"WorkCenterNId":"WC-01"}` 序列化为 JSON，做一次 URL 编码后赋给 `@x`。使用 GET，请求参数全部在 URL 中。
 
 ```http
-GET /sit-svc/Application/AdapterApp/odata/ListRelatedZones(function=@x)?@x=%7B%22WorkCenterNId%22%3A%22WC-01%22%7D
+GET /sit-svc/Application/SettingsApp/odata/ListRelatedZones(function=@x)?@x=%7B%22WorkCenterNId%22%3A%22WC-01%22%7D
 ```
 
-用有已知库区的工作中心核对响应集合 `value` 中的 `StorageZoneNId` 和 `StroageZoneName`。对同一函数传空白编号时，本例 Handler 返回空集合。
+用有已知库区的工作中心核对响应集合 `value` 中的 `StorageZoneNId` 和 `StorageZoneName`。对同一函数传空白编号时，本例 Handler 返回空集合。
 
 ## 单表 CRUD
 
-### InteroperationConfiguration 的单条读写
+普通页面以公开实体读取列表、详情和提交结果。先对照[样例交接清单](assets/TestEquipment.json)列明 GET 所需字段与三个写入口，再填写下文模板。样例的软停用、Reason 与版本规则只在工程契约一致时复用。
 
-**项目事实：** 配置实体属于 `ProductionData.OPModel`（OperationalData）。独立 App 导入同名实体并发布单条和批量写命令。批量创建、修改传 `Items`，批量删除传 `Ids`。下表保留单条契约的字段和 Handler 行为，POST 使用教学别名。
+### ConfigurationEntry 的单条读写
+
+**设计建议：** 示例由 SettingsLibrary.OPModel 声明配置条目。假设独立应用已导入实体，通过别名公开单条和批量写命令。下表只说明单条命令的映射。删除、并发和各操作的返回字段按目标契约确定。
 
 | 操作 | 教学公开名与源 Handler 行为 | 测试数据的回查 |
 |---|---|---|
 | 新增 | POST `AddConfiguration`。传 `NId="CRUD-CHECK-01"`、`Sequence="020"`、`Timeout=60`。同域 Handler 以当前用户设置 Creator、Submit 并返回 Id。NId 是逻辑键。 | 记录响应 Id。按该 Id 从 App EntitySet 读 `Id,NId,Sequence,Timeout`，预期为原编号、字符串 020、数值 60。 |
-| 查询 | App 的 OData 入口是 `InteroperationConfiguration`。App Handler 读 POM 时使用无 I 的投影类；功能块内需看到本事务修改时使用 `Query<IInteroperationConfiguration>()`。 | 列表按需选择字段；凭据字段不应出现在列表或联调日志。 |
-| 修改 | POST `EditConfigurationEntry`。UL 把 Id 标为 Optional，但 Handler 对空 Id 返回 -1。它按 Id 查询，随后逐项赋值可编辑字段并写 Modifier；有效格式但不存在的 Id 会走到空引用。 | 在只含上述非空业务字段的专用测试记录上，传创建返回的 Id、`Sequence="021"`、`Timeout=60`，回查序号改变、NId 保留。另测只传 Id 和 Name：既有可选值有被覆盖的风险，不能将此入口当作局部更新。 |
-| 删除 | POST `RemoveConfigurationEntry`，传 `{"command":{"Id":"10000000-0000-4000-8000-000000000001"}}`，替换成测试记录 Id。查到后 Delete，查不到也返回成功。 | 首次成功后按 Id 回查零条，重复删除仍成功。三个 POST 各自启动功能块根命令事务，后一次失败不会撤销前一次成功。 |
+| 查询 | App 的 OData 入口是 `ConfigurationEntry`。App Handler 读 POM 时使用无 I 的投影类；功能块内需看到本事务修改时使用 `Query<IConfigurationEntry>()`。 | 列表按需选择字段；凭据字段不应出现在列表或联调日志。 |
+| 修改 | POST EditConfigurationEntry。按 Id 查询，验证存在性、权限、当前状态及版本后更新可编辑字段。 | 验证缺失标识、记录不存在、版本冲突及修改成功回读。 |
+| 删除 | POST RemoveConfigurationEntry。明确物理删除或逻辑停用的契约。 | 按删除语义回查记录是否已删除或停用，验证重复请求处理。 |
 
-**设计建议：** 为缺失记录补受控业务错误。若页面需要仅改某个字段或保留已保存的凭据，应显式建模可修改字段及清空语义。现有更新没有预期版本参数；要求防止旧页面覆盖时，需要同时补齐契约和原子版本检查。
+**设计建议：** 明确建模字段保留、替换与清空语义。并发更新时由服务端在事务中执行可验证的版本检查。
 
 ### 同一条配置从 FBApp 和 FBExtAp 调用
 
-**项目事实：** 在独立 `AdapterApp` 中，配置实体链接和三个单条写别名均已声明。列表或新增后回读走该 App 的实体集；其复合命令若要读同一条记录，用 `AppRead.InteroperationConfiguration`。直接 POST 上表任一别名，会进入对应的 FBLibrary 根命令。对创建返回的 Id 执行一次失败的修改，再用该 Id 回查，预期创建结果仍在。
+**设计建议：** 假设 SettingsApp 已发布实体与写别名。以公开实体集回读，App 内的复合命令读取 AppRead.ConfigurationEntry，向该 App 提交别名进入对应的源命令。
 
-**当前证据限制：** 以 `OrderExApp` 为扩展示例。其 `packages.reference` 和模型引用中未见 `ProductionData`，扩展 UL 也未声明该配置的链接和写入口。独立 App 的 `AddConfiguration` 别名只在该 App 的契约中解析。
+**通用规则：** 独立 App 的别名不会自动成为另一宿主的写入口。扩展需核实来源包引用、实体链接和公开动作。
 
 **设计建议：** 若需在 `PICore` 宿主管理同一份配置，先查宿主元数据和宿主 PublicModel。若已公开同一来源实体，可复用宿主的公开名及其生成类。若缺少它，在扩展中引用包含该实体及命令的功能块版本，再为它建立链接。写入口单独核对。以下演示宿主尚缺这些入口时，扩展 DataModel 和 Alias 各自需要的声明（省略 Studio 标识）。
 
 ```text
-ENTITYLINK OrderExApp_ConfigEntry TO Demo.Integration.OperationalData.ProductionData.OPModel.DataModel.InteroperationConfiguration
+ENTITYLINK DemoStepsExApp_ConfigEntry TO Demo.Integration.OperationalData.SettingsLibrary.OPModel.DataModel.ConfigurationEntry
 ```
 
 ```text
-PUBLISH COMMAND Demo.Integration.OperationalData.ProductionData.OPModel.Commands.CreateConfigurationEntry AS OrderExApp_AddConfigEntry
-PUBLISH COMMAND Demo.Integration.OperationalData.ProductionData.OPModel.Commands.UpdateConfigurationEntry AS OrderExApp_EditConfigEntry
-PUBLISH COMMAND Demo.Integration.OperationalData.ProductionData.OPModel.Commands.DeleteConfigurationEntry AS OrderExApp_RemoveConfigEntry
+PUBLISH COMMAND Demo.Integration.OperationalData.SettingsLibrary.OPModel.Commands.CreateConfigurationEntry AS DemoStepsExApp_AddConfigEntry
+PUBLISH COMMAND Demo.Integration.OperationalData.SettingsLibrary.OPModel.Commands.UpdateConfigurationEntry AS DemoStepsExApp_EditConfigEntry
+PUBLISH COMMAND Demo.Integration.OperationalData.SettingsLibrary.OPModel.Commands.DeleteConfigurationEntry AS DemoStepsExApp_RemoveConfigEntry
 ```
 
-假设上述公开名已在 `/sit-svc/Application/PICore/odata/$metadata`中确认，新增请求如下。将响应 Id 替换到回查请求中。若查询位于扩展 Handler，泛型取自扩展 POM 的 `DataModel.ReadingModel.OrderExApp_ConfigEntry`。
+假设上述公开名已在 `/sit-svc/Application/PICore/odata/$metadata`中确认，新增请求如下。将响应 Id 替换到回查请求中。若查询位于扩展 Handler，泛型取自扩展 POM 的 `DataModel.ReadingModel.DemoStepsExApp_ConfigEntry`。
 
 ```http
-POST /sit-svc/Application/PICore/odata/OrderExApp_AddConfigEntry
+POST /sit-svc/Application/PICore/odata/DemoStepsExApp_AddConfigEntry
 Content-Type: application/json
 
 {"command":{"NId":"EXT-CHECK-01","Sequence":"020","Timeout":60}}
 ```
 
 ```http
-GET /sit-svc/Application/PICore/odata/OrderExApp_ConfigEntry?$filter=Id%20eq%2010000000-0000-4000-8000-000000000001&$select=Id,NId,Sequence,Timeout
+GET /sit-svc/Application/PICore/odata/DemoStepsExApp_ConfigEntry?$filter=Id%20eq%2010000000-0000-4000-8000-000000000001&$select=Id,NId,Sequence,Timeout
 ```
 
-两个服务的别名指向同一组功能块命令。在两个入口均已部署且账号有权的条件下，用扩展新增、用独立 App 按返回 Id 回查，可验证读写指向同一条配置。随后用扩展修改、删除同一 Id，后台仍用同域的 `IInteroperationConfiguration`。若一次复合调用循环新增多条，第二条失败时应从事务外回查第一条；每次成功的根命令独立提交。
+两个服务的别名指向同一组功能块命令。在两个入口均已部署且账号有权的条件下，用扩展新增、用独立 App 按返回 Id 回查，可验证读写指向同一条配置。随后用扩展修改、删除同一 Id，后台仍用同域的 `IConfigurationEntry`。若一次复合调用循环新增多条，第二条失败时应从事务外回查第一条；每次成功的根命令独立提交。
 
 ### Reason 的最小实现
 
@@ -1080,6 +1172,9 @@ PUBLISH COMMAND Demo.OperationalData.Reason.OPModel.Commands.DeleteReason AS Rem
 假设此示例的功能块模型项目叫 `Reason.OPModel`，类库叫 `Reason.CommandHandler`，导入三个命令后，在 `Reason.CommandHandler/Reason.OPModel/Commands/` 下分别维护 `CreateReasonHandler.cs`、`RenameReasonHandler.cs`、`DeleteReasonHandler.cs`。下面并列展示三个文件各自的业务入口；实际填写时沿用各文件已有的特性和方法签名，只替换方法体。`platform` 由执行壳初始化，实体接口、命令与响应由模型程序集提供。
 
 ```csharp
+/// <summary>
+/// 创建原因代码，拒绝重复编号。
+/// </summary>
 [HandlerEntryPoint]
 private CreateReason.Response CreateReasonHandler(CreateReason command)
 {
@@ -1087,38 +1182,57 @@ private CreateReason.Response CreateReasonHandler(CreateReason command)
     var name = command.Name?.Trim();
     if (string.IsNullOrEmpty(key) || key.Length > 64 ||
         string.IsNullOrEmpty(name) || name.Length > 128)
-        return new CreateReason.Response { Error = new ExecutionError(-1, "代码或名称无效") };
+    {
+        return new CreateReason.Response(new ExecutionError(ExampleErrorCodes.InvalidReasonFields, "代码或名称无效"));
+    }
 
     if (platform.Query<IReason>().Any(x => x.NId == key))
-        return new CreateReason.Response { Error = new ExecutionError(-2, "代码已存在") };
+    {
+        return new CreateReason.Response(new ExecutionError(ExampleErrorCodes.DuplicateReasonCode, "代码已存在"));
+    }
 
-    var entity = platform.Create<IReason>();
+    IReason entity = platform.Create<IReason>();
     entity.NId = key;
     entity.Name = name;
     platform.Submit(entity);
-    return new CreateReason.Response { Id = entity.Id };
+    return new CreateReason.Response() { Id = entity.Id };
 }
 
+/// <summary>
+/// 修改原因名称，保留原编号。
+/// </summary>
 [HandlerEntryPoint]
 private RenameReason.Response RenameReasonHandler(RenameReason command)
 {
     var name = command.Name?.Trim();
     if (string.IsNullOrEmpty(name) || name.Length > 128)
-        return new RenameReason.Response { Error = new ExecutionError(-1, "名称无效") };
+    {
+        return new RenameReason.Response(new ExecutionError(ExampleErrorCodes.MissingReasonName, "名称无效"));
+    }
+
     var entity = platform.Query<IReason>().FirstOrDefault(x => x.Id == command.Id);
     if (entity == null)
-        return new RenameReason.Response { Error = new ExecutionError(-3, "记录不存在") };
+    {
+        return new RenameReason.Response(new ExecutionError(ExampleErrorCodes.ReasonMissing, "记录不存在"));
+    }
+
     entity.Name = name;
     platform.Submit(entity);
     return new RenameReason.Response();
 }
 
+/// <summary>
+/// 删除指定原因，记录不存在时按重复请求处理。
+/// </summary>
 [HandlerEntryPoint]
 private DeleteReason.Response DeleteReasonHandler(DeleteReason command)
 {
     var entity = platform.Query<IReason>().FirstOrDefault(x => x.Id == command.Id);
     if (entity != null)
+    {
         platform.Delete(entity);
+    }
+
     return new DeleteReason.Response();
 }
 ```
@@ -1127,8 +1241,8 @@ private DeleteReason.Response DeleteReasonHandler(DeleteReason command)
 |---|---|---|
 | Reason | 查询字段 Id、NId、Name | 返回授权范围内的记录 |
 | AddReason | 单条 `{"NId":"R01","Name":"换线"}` | 成功返回 Id；重复代码返回业务错误 |
-| EditReason | 单条 `{"Id":"a391714c-3875-4493-b1e6-c3df46705212","Name":"换型"}` | 更新 Name；Id 不存在时返回错误 |
-| RemoveReason | 单条 `{"Id":"a391714c-3875-4493-b1e6-c3df46705212"}` | 本例允许重复删除同一 Id；有关联保护的业务须在服务端另行校验 |
+| EditReason | 单条 `{"Id":"10000000-0000-4000-8000-000000000001","Name":"换型"}` | 更新 Name；Id 不存在时返回错误 |
+| RemoveReason | 单条 `{"Id":"10000000-0000-4000-8000-000000000001"}` | 本例允许重复删除同一 Id；有关联保护的业务须在服务端另行校验 |
 
 首次创建的完整请求如下。回查示例中的 Guid 应替换成响应返回的 Id，更新和删除也使用该值。
 
@@ -1140,7 +1254,7 @@ Content-Type: application/json
 ```
 
 ```http
-GET /sit-svc/Application/ReasonApp/odata/Reason?$filter=Id%20eq%20a391714c-3875-4493-b1e6-c3df46705212&$select=Id,NId,Name
+GET /sit-svc/Application/ReasonApp/odata/Reason?$filter=Id%20eq%2010000000-0000-4000-8000-000000000001&$select=Id,NId,Name
 ```
 
 ### 单表的重试、更新与删除语义
@@ -1262,6 +1376,9 @@ OUTPUT
 using WriteModel = Demo.OperationalData.Entry.OPModel.DataModel;
 
 // CreateEntrySheetHandlerShell 内；沿用普通命令模板及 System.Linq。
+/// <summary>
+/// 校验并提交登记单和明细。
+/// </summary>
 [HandlerEntryPoint]
 private CreateEntrySheet.Response CreateEntrySheetHandler(CreateEntrySheet command)
 {
@@ -1269,23 +1386,29 @@ private CreateEntrySheet.Response CreateEntrySheetHandler(CreateEntrySheet comma
     if (string.IsNullOrEmpty(nid) || nid.Length > 64 ||
         command.Lines == null || !command.Lines.Any() ||
         command.Lines.Any(row => row == null || string.IsNullOrWhiteSpace(row.Label) || row.Label.Length > 128))
-        return new CreateEntrySheet.Response(new ExecutionError(-1, "请填写编号和明细名称"));
-    if (platform.Query<WriteModel.IEntrySheet>().Any(sheet => sheet.NId == nid))
-        return new CreateEntrySheet.Response(new ExecutionError(-2, "登记单编号已存在"));
+    {
+        return new CreateEntrySheet.Response(new ExecutionError(ExampleErrorCodes.InvalidSheetFields, "请填写编号和明细名称"));
+    }
 
-    var sheet = platform.Create<WriteModel.IEntrySheet>();
+    if (platform.Query<WriteModel.IEntrySheet>().Any(sheet => sheet.NId == nid))
+    {
+        return new CreateEntrySheet.Response(new ExecutionError(ExampleErrorCodes.DuplicateSheetNumber, "登记单编号已存在"));
+    }
+
+    WriteModel.IEntrySheet sheet = platform.Create<WriteModel.IEntrySheet>();
     sheet.NId = nid;
     platform.Submit(sheet);
     var position = 0;
     foreach (var input in command.Lines)
     {
-        var line = platform.Create<WriteModel.IEntryLine>();
+        WriteModel.IEntryLine line = platform.Create<WriteModel.IEntryLine>();
         line.Sheet = sheet;
         line.Position = ++position;
         line.Label = input.Label.Trim();
         platform.Submit(line);
     }
-    return new CreateEntrySheet.Response { Id = sheet.Id };
+
+    return new CreateEntrySheet.Response() { Id = sheet.Id };
 }
 ```
 
@@ -1294,14 +1417,20 @@ private CreateEntrySheet.Response CreateEntrySheetHandler(CreateEntrySheet comma
 ```csharp
 using ChildWrites = Demo.EntryApp.EntryApp.POMModel.Commands.Published;
 
+/// <summary>
+/// 调用登记单写入命令并返回单据标识。
+/// </summary>
 [HandlerEntryPoint]
 private SubmitEntrySheet.Response SubmitEntrySheetHandler(SubmitEntrySheet command)
 {
-    var request = new ChildWrites.AddEntrySheet { NId = command.NId, Lines = command.Lines };
+    var request = new ChildWrites.AddEntrySheet() { NId = command.NId, Lines = command.Lines };
     var saved = platform.CallCommand<ChildWrites.AddEntrySheet, ChildWrites.AddEntrySheet.Response>(request);
     if (!saved.Succeeded)
+    {
         return new SubmitEntrySheet.Response(saved.Error);
-    return new SubmitEntrySheet.Response { Id = saved.Id };
+    }
+
+    return new SubmitEntrySheet.Response() { Id = saved.Id };
 }
 ```
 
@@ -1310,6 +1439,9 @@ private SubmitEntrySheet.Response SubmitEntrySheetHandler(SubmitEntrySheet comma
 ```csharp
 using AppRead = Demo.EntryApp.EntryApp.POMModel.DataModel.ReadingModel;
 
+/// <summary>
+/// 按行号和标识稳定排序，读取登记单明细。
+/// </summary>
 [HandlerEntryPoint]
 private FunctionResponse<ReadEntryLines.FunctionResponse> ReadEntryLinesHandler(ReadEntryLines readingFunction)
 {
@@ -1318,11 +1450,11 @@ private FunctionResponse<ReadEntryLines.FunctionResponse> ReadEntryLinesHandler(
         .Where(line => line.Sheet_Id == sheetId)
         .OrderBy(line => line.Position).ThenBy(line => line.Id)
         .Select(line => new { line.Id, line.Position, line.Label }).ToList();
-    var rows = lines.Select(line => new ReadEntryLines.FunctionResponse
+    var rows = lines.Select(line => new ReadEntryLines.FunctionResponse()
     {
         SheetId = sheetId, LineId = line.Id, Position = line.Position, Label = line.Label
     });
-    return new FunctionResponse<ReadEntryLines.FunctionResponse> { Data = rows.AsQueryable() };
+    return new FunctionResponse<ReadEntryLines.FunctionResponse>() { Data = rows.AsQueryable() };
 }
 ```
 
@@ -1386,74 +1518,74 @@ function saveSheet(api, vm) {
 
 用同一账号创建两张不同编号的测试单。按第一张返回的 Id 查询，应只看到第一张的两行、行序 1 和 2，以及两个不同的明细 Id。保存时模拟第二行持久化失败，从事务外确认整张单无残留。POST 已成功但 GET 被拒绝或暂时无可见行时，保留 `savedId` 并单独重读。POST 超时或缺少 Id 时，先按逻辑编号和授权范围回查、比对草稿，确认归属后再决定后续动作；相同编号本身不能证明本次请求已成功。
 
-### RecordMain 的父子导航与已有创建入口
+### RecordMain 的父子导航与创建入口示例
 
-**项目事实：** `TaskRules.OPModel` 在 `Model/DataModel/DataModel.ul` 中声明两级一对多，每一级在子实体上保存父导航。以下是去掉 Studio 标识的关系片段：
+**设计建议：** 以两级一对多为例，在子实体保存父导航。以下为关系片段，省略 Studio 生成的标识。
 
 ```text
     [OneToMany BackNavigation = RecordMain.RecordRows OnDeleteCascade Simple]
-    RecordMain AS Demo.Tasks.OperationalData.TaskRules.OPModel.DataModel.RecordMain
+    RecordMain AS Demo.Tasks.OperationalData.RecordLibrary.OPModel.DataModel.RecordMain
 
     [OneToMany BackNavigation = RecordRow.RecordRowDetails OnDeleteCascade Simple]
-    RecordRow AS Demo.Tasks.OperationalData.TaskRules.OPModel.DataModel.RecordRow
+    RecordRow AS Demo.Tasks.OperationalData.RecordLibrary.OPModel.DataModel.RecordRow
 ```
 
-**项目事实：** 功能块的批量创建命令接收 `list of RecordMainParam`，单头、行、行明细的参数按 `Items` 嵌套。教学名为 `InsertRecordBatch`，请求的 `Items` 形状如下。该功能块 Handler 从 `platform.Principal.Identity.Name` 获取创建人，为子对象设置 `recordRow.RecordMain = recordMain` 和 `recordRowDetail.RecordRow = recordRow`，逐级 `Submit`。空行集合、空行明细集合分别返回错误 -2、-3。项目中的创建逻辑可直接说明父子关联；编辑权限、业务状态和删除条件要由使用方确认。
+**设计建议：** 示例中，功能块的批量创建命令接收 `list of RecordMainParam`，单头、行、行明细的参数按 `Items` 嵌套。教学名为 `InsertRecordBatch`，请求的 `Items` 形状如下。该功能块 Handler 从 `platform.Principal.Identity.Name` 获取创建人，为子对象设置 `recordRow.RecordMain = recordMain` 和 `recordRowDetail.RecordRow = recordRow`，逐级 `Submit`。空行和空明细的处理、修改权限、状态与删除条件按目标业务确认。
 
 ```json
 {"Items":[{"NId":"REC-01","Items":[{"NId":"ROW-01","Sequence":1,"Items":[{"NId":"D-01","Val":"A","Sequence":1}]}]}]}
 ```
 
-**项目事实：** `TaskDeskApp` 通过 Alias 公开功能块的任务入口。教学中用 `SubmitTaskRecord` 表示功能块根命令，用 `AddTaskRows` 表示 App 发布别名。根命令接收 `TaskId + list of RecordRowParam`。功能块读取同域 TSK_OP 的 `ProjectionQuery<ITask>()`，从已存在任务参数取得 `WONId`、`WOPNId`，生成表头编号并包装行列表，然后依次调用同域的批量创建子命令（教学名 `InsertRecordBatch`）和平台命令 `CompleteTask`。示例任务 Id 须换为专用测试任务；同步成功只表示记录已提交并已请求完成，页面沿用同一个 TaskId 查询记录与任务终态。
+**设计建议：** 假设 `RecordsApp` 通过 Alias 公开功能块的任务入口。教学中用 `SubmitTaskRecord` 表示功能块根命令，用 `AddTaskRows` 表示 App 发布别名。根命令接收 `TaskId + list of RecordRowParam`。功能块读取同域 TSK_OP 的 `ProjectionQuery<ITask>()`，从已存在任务参数取得 `WONId`、`WOPNId`，生成表头编号并包装行列表，然后依次调用同域的批量创建子命令（教学名 `InsertRecordBatch`）和平台命令 `CompleteTask`。示例任务 Id 须换为专用测试任务；同步成功只表示记录已提交并已请求完成，页面沿用同一个 TaskId 查询记录与任务终态。
 
 ```text
-PUBLISH COMMAND Demo.Tasks.OperationalData.TaskRules.OPModel.Commands.SubmitTaskRecord AS AddTaskRows
+PUBLISH COMMAND Demo.Tasks.OperationalData.RecordLibrary.OPModel.Commands.SubmitTaskRecord AS AddTaskRows
 ```
 
 ```http
-POST /sit-svc/Application/TaskDeskApp/odata/AddTaskRows
+POST /sit-svc/Application/RecordsApp/odata/AddTaskRows
 Content-Type: application/json
 
 {"command":{"TaskId":"40000000-0000-4000-8000-000000000001","Items":[{"NId":"ROW-01","Sequence":1,"Items":[{"NId":"D-01","Val":"A","Sequence":1}]}]}}
 ```
 
-这是由 App 别名进入功能块根命令的一次调用。两个同步子命令均检查 `Succeeded`；同步调用 CompleteTask 被拒绝时根命令返回 -10。事务验收应令创建成功后同步完成请求被拒绝，再从事务外核对本次新增的头、行、明细均无残留，任务也未被本次操作完成。自动编号或外部系统效果不能作为数据库回滚的判断依据。`RecordMain.NId` 的声明没有 `[LogicalKey]`；该入口没有返回表头 Id，也没有约定超时后重放同一结果。
+这是由 App 别名进入功能块根命令的一次调用。两个同步子命令均检查 `Succeeded`；同步调用 CompleteTask 被拒绝时根命令返回约定的业务错误。事务验收应令创建成功后同步完成请求被拒绝，再从事务外核对本次新增的头、行、明细均无残留，任务也未被本次操作完成。自动编号或外部系统效果不能作为数据库回滚的判断依据。本例假设 `RecordMain.NId` 未声明 `[LogicalKey]`，创建入口不返回表头 Id，也未约定超时后重放同一结果。
 
-若 CompleteTask 已受理，后续动作订阅失败或延迟时，记录可能已经提交。检查动作日志、记录和任务状态，禁止重新提交整单来追赶状态。教学服务 `TaskDeskApp / SaveTaskOutputs(TaskId, IsComplete, Parameters)` 只处理参数写入和可选的完成请求。使用 `AddTaskRows` 时由这一个入口负责请求完成，两条完成路径互斥。
+若 CompleteTask 已受理，后续动作订阅失败或延迟时，记录可能已经提交。检查动作日志、记录和任务状态，禁止重新提交整单来追赶状态。教学服务 `RecordsApp / SaveTaskOutputs(TaskId, IsComplete, Parameters)` 只处理参数写入和可选的完成请求。使用 `AddTaskRows` 时由这一个入口负责请求完成，两条完成路径互斥。
 
 ### 查询、整单编辑与删除的契约缺口
 
-**当前证据限制：** 在这份 `TaskDeskApp` 源模型中，未见三张实体的直接 `ENTITYLINK`，也未见把批量创建命令直接公开为独立入口，或发布整单修改、删除命令。开发前逐项确认：
+**通用规则：** 发布写入别名不代表同时公开三层读模型或整单编辑和删除。逐项确认下列入口。
 
 | 所需操作 | 如何落地 |
 |---|---|
 | 列表、详情 | 先将头、行、明细导入目标 POM，生成并核对实际实体集与导航名。按头 Id 查详情；若沿用模型名，可展开 `RecordRows` 及下级 `RecordRowDetails`。仅在部署元数据确有对应入口后交付 URL。 |
 | 普通新增 | 需要独立于任务的新增时，另行确认是否发布受权的功能块创建命令；需要按 Id 回读时，在创建响应中建模返回标识。已有任务入口仅用于其任务用例。 |
-| 整单编辑、整单删除 | 业务确认可改、可删的条件后，在 `TaskRules.OPModel` 定义相应 Command，导入同域 CommandHandler 并在目标 App 发布别名。更新、删除前在功能块用 `Query<IRecordMain>()` 读头，按父级约束查行和明细。通过权限、版本、归属及关联校验后才执行 Submit 或 Delete。 |
+| 整单编辑、整单删除 | 业务确认可改、可删的条件后，在 `RecordLibrary.OPModel` 定义相应 Command，导入同域 CommandHandler 并在目标 App 发布别名。更新、删除前在功能块用 `Query<IRecordMain>()` 读头，按父级约束查行和明细。通过权限、版本、归属及关联校验后才执行 Submit 或 Delete。 |
 
 ### 同一张主从单从 FBApp 和 FBExtAp 调用
 
-**FBApp 的推演。** `TaskDeskApp` 的任务别名足以接收上面的 `TaskId + Items` 请求。根命令在功能块内部创建头、行、明细并请求完成任务，执行写入并不要求 App 已把三层实体导入 POM。若还要交付列表和详情，需单独导入并核对三层读模型。若按源名公开，App Handler 通过本 App 的 `DataModel.ReadingModel.RecordMain` 按头 Id 读取，导航名以该 App 的元数据为准。新设计的 `SaveRecord` 和整单删除也各自绑定一个同域根命令。
+**FBApp 的推演。** `RecordsApp` 的任务别名足以接收上面的 `TaskId + Items` 请求。根命令在功能块内部创建头、行、明细并请求完成任务，执行写入并不要求 App 已把三层实体导入 POM。若还要交付列表和详情，需单独导入并核对三层读模型。若按源名公开，App Handler 通过本 App 的 `DataModel.ReadingModel.RecordMain` 按头 Id 读取，导航名以该 App 的元数据为准。新设计的 `SaveRecord` 和整单删除也各自绑定一个同域根命令。
 
-**项目事实：** `OrderExApp` 的包清单和模型引用已包含 `TaskRules.OPModel`。该扩展自己的 DataModel 和 Alias 中未见三层记录链接及上述任务别名。**设计建议：** 在 `PICore` 暴露同一任务用例时，先核对宿主已有的实体及命令。若缺少独立的写入口，只需在扩展 Alias 绑定同一个根命令。需要列表和详情时，复用宿主已公开的同来源类型，并为仍缺的类型补链接。下面演示三层均需补入的情形。
+**设计建议：** 在 `PICore` 暴露同一任务用例时，先核对宿主已有的实体及命令。若缺少独立的写入口，只需在扩展 Alias 绑定同一个根命令。需要列表和详情时，复用宿主已公开的同来源类型，并为仍缺的类型补链接。下面演示三层均需补入的情形。
 
 ```text
-ENTITYLINK OrderExApp_RecordMain TO Demo.Tasks.OperationalData.TaskRules.OPModel.DataModel.RecordMain
-ENTITYLINK OrderExApp_RecordRow TO Demo.Tasks.OperationalData.TaskRules.OPModel.DataModel.RecordRow
-ENTITYLINK OrderExApp_RecordDetail TO Demo.Tasks.OperationalData.TaskRules.OPModel.DataModel.RecordRowDetail
+ENTITYLINK DemoStepsExApp_RecordMain TO Demo.Tasks.OperationalData.RecordLibrary.OPModel.DataModel.RecordMain
+ENTITYLINK DemoStepsExApp_RecordRow TO Demo.Tasks.OperationalData.RecordLibrary.OPModel.DataModel.RecordRow
+ENTITYLINK DemoStepsExApp_RecordDetail TO Demo.Tasks.OperationalData.RecordLibrary.OPModel.DataModel.RecordRowDetail
 ```
 
 ```text
-PUBLISH COMMAND Demo.Tasks.OperationalData.TaskRules.OPModel.Commands.SubmitTaskRecord AS OrderExApp_AddTaskRows
+PUBLISH COMMAND Demo.Tasks.OperationalData.RecordLibrary.OPModel.Commands.SubmitTaskRecord AS DemoStepsExApp_AddTaskRows
 ```
 
-部署该教学契约后，扩展调用方把前述任务报文原样 POST 到 `/sit-svc/Application/PICore/odata/OrderExApp_AddTaskRows`。输入的 `Items` 元素是行参数 `RecordRowParam`。内部子命令才接收表头参数 `RecordMainParam`；POM 的头、行、明细读取类均只用于查询。假设导入后三层的公开名如上，在扩展复合命令内回查表头可写为：
+部署该教学契约后，扩展调用方把前述任务报文原样 POST 到 `/sit-svc/Application/PICore/odata/DemoStepsExApp_AddTaskRows`。输入的 `Items` 元素是行参数 `RecordRowParam`。内部子命令才接收表头参数 `RecordMainParam`；POM 的头、行、明细读取类均只用于查询。假设导入后三层的公开名如上，在扩展复合命令内回查表头可写为：
 
 ```csharp
-using ExtRead = Demo.PICoreEx.PICore.OrderExApp.POMModel.DataModel.ReadingModel;
+using ExtRead = Demo.PICoreEx.PICore.DemoStepsExApp.POMModel.DataModel.ReadingModel;
 
 // taskId 来自已知测试任务。任务命令本身没有返回表头 Id。
-var heads = platform.ProjectionQuery<ExtRead.OrderExApp_RecordMain>()
+var heads = platform.ProjectionQuery<ExtRead.DemoStepsExApp_RecordMain>()
     .Where(x => x.TaskId == taskId).Select(x => x.Id).ToList();
 ```
 
@@ -1487,11 +1619,15 @@ var heads = platform.ProjectionQuery<ExtRead.OrderExApp_RecordMain>()
 ```csharp
 var row = platform.Query<IRecordRow>().FirstOrDefault(x => x.Id == rowId && x.RecordMain.Id == mainId);
 if (row == null)
-    return new SaveRecord.Response(new ExecutionError(-1, "记录行不属于当前记录"));
+{
+    return new SaveRecord.Response(new ExecutionError(ExampleErrorCodes.RowMismatch, "记录行不属于当前记录"));
+}
 var detail = platform.Query<IRecordRowDetail>()
     .FirstOrDefault(x => x.Id == detailId && x.RecordRow.Id == rowId);
 if (detail == null)
-    return new SaveRecord.Response(new ExecutionError(-2, "明细不属于当前记录行"));
+{
+    return new SaveRecord.Response(new ExecutionError(ExampleErrorCodes.DetailMismatch, "明细不属于当前记录行"));
+}
 detail.Val = newValue;
 platform.Submit(detail);
 ```
@@ -1502,20 +1638,22 @@ platform.Submit(detail);
 |---|---|
 | 页面只加载第 1 页，修改其中一行 | 未传的行及其明细仍在；仅显式删除的行及其从属明细被移除。 |
 | 请求夹带另一张单的行，或另一行的明细 | 整单拒绝；本单和被引用的另一单均无变化。 |
-| 功能块创建两张单，第二张的最后一行缺少明细 | 同一次批量创建命令调用返回 -3 时，检查两张单及所有已处理子项均无残留。若 App 分两次调用根命令，第一张成功结果保留，第二张失败可独立处理。 |
+| 功能块创建两张单，第二张的最后一行缺少明细 | 在业务要求每行必须有明细时，按目标包错误目录核对“缺少明细”的命名常量和已发布编号。若同一次批量创建要求原子提交，检查两张单及已处理子项均无残留。若 App 分两次独立提交，第一张成功结果保留，第二张失败可独立处理。 |
 | A、B 读取同一版本，A 改明细，B 再删该行或修改表头 | 整单版本策略下，A 成功并推进版本，B 得到冲突，回读仍是 A 的结果。 |
 | 有权用户提交整单删除，但状态或外部引用禁止删除 | 主、行、明细全部保留；仅对明确允许删除的测试单验证两级级联。 |
 
 ## 构建、打包与验收
 
+**通用规则：** 构建前对本次新增、修改的 Handler 及公共 C# 文件运行 [Test-OpHandlerStyle.ps1](scripts/Test-OpHandlerStyle.ps1)，传统显式工程同时传入对应 -Project。逐项核对静态检查、人工风格复核和实际编译结果。更新模板或检查器时再运行 [反例回归](scripts/Test-OpHandlerStyleRules.ps1)。调用与适用范围见 [验收说明](references/csharp-style.md#验收)。
+
 ### 从类库到 Installer
 
-**项目事实：** `AdapterApp.sln` 提供 `Debug|Any CPU`、`Release|Any CPU`，对应类库配置为 `AnyCPU`。读取函数处理程序须能在 64 位宿主中加载。沿用仓库构建配置，检查实际输出的程序集及依赖，再在目标环境确认宿主位数并调用读取函数。单凭配置名无法验证加载结果。
+**通用规则：** 核对目标 .sln 的构建配置、平台映射、宿主位数、输出程序集及依赖。在目标环境实际调用读取函数以验证程序集加载和分派。
 
 | 改动 | 在 Project Studio 中构建 | 包内核对 |
 |---|---|---|
-| 功能块写命令的契约或实现 | `ProductionData.Installer.iproj` 引用 `ProductionData.OPModel` 与 `ProductionData.CommandHandler`。生成模型和 Handler 后，构建该 Installer 或所属解决方案。 | 检查本次生成的功能块 ZIP，核对版本、模型及命令处理程序集。若消费 App 需要新契约，核对现有引用版本，按请求安装或更新指定包后再生成 App。 |
-| 独立 App 的读取函数或发布别名 | `AdapterApp.Installer.iproj` 引用 `AdapterApp.POMModel`、`AdapterApp.ReadingFunctionHandler` 和 `AdapterApp.CommandHandler`。构建该 Installer 或所属解决方案。 | 在 Installer 当前配置的输出目录取得新 ZIP；核对 `model/` 和 `handlers/`，确认包含本次修改的模型与相应程序集。功能块命令的 App 别名沿用功能块中的实现。 |
+| 功能块写命令的契约或实现 | `SettingsLibrary.Installer.iproj` 引用 `SettingsLibrary.OPModel` 与 `SettingsLibrary.CommandHandler`。生成模型和 Handler 后，构建该 Installer 或所属解决方案。 | 检查本次生成的功能块 ZIP，核对版本、模型及命令处理程序集。若消费 App 需要新契约，核对现有引用版本，按请求安装或更新指定包后再生成 App。 |
+| 独立 App 的读取函数或发布别名 | `SettingsApp.Installer.iproj` 引用 `SettingsApp.POMModel`、`SettingsApp.ReadingFunctionHandler` 和 `SettingsApp.CommandHandler`。构建该 Installer 或所属解决方案。 | 在 Installer 当前配置的输出目录取得新 ZIP；核对 `model/` 和 `handlers/`，确认包含本次修改的模型与相应程序集。功能块命令的 App 别名沿用功能块中的实现。 |
 | FBExtAp 的模型或复合命令 | 构建扩展自己的 Installer。例如 `DemoConfigExApp.Installer.iproj` 引用扩展的 `.pmproj` 和 `CommandHandler.csproj`。 | 核对目标宿主包版本、扩展模型与 Handler，再用宿主的 `$metadata` 检查扩展公开名。 |
 
 在已有类库中新增 Handler 时，核对两份源文件均参与编译；新增类库时还须把类库纳入对应 Installer。若手动添加包引用，核对 `<App>.References.xml` 和 Installer 的依赖配置。交付时记录生成的包名及版本，并分别注明源码核对和目标环境调用的结果。
