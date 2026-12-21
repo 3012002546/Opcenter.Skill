@@ -2,11 +2,11 @@
 
 从技能根目录执行。示例使用已核实的解决方案路径变量 $library、$app，平台工具在安装有 OP 的目标机上运行。检查和构建脚本支持 Windows PowerShell 5.1。
 
-## 固定入口和 SSH 使用方式
+## 本机执行与站点配置
 
 新增正式页面前先读[UI 模块关联、数据库异常与授权复查](ui-release.md)。可选的 `uiModules` 与 `solutions` 同级。升级时同步 [UiModules.ps1](../scripts/UiModules.ps1) 与站点、更新、预检、复查脚本，保留站点自身配置。运行 `Test-OpSolutionUpdate.ps1` 可离线验证单 App 范围、模块补登、已关联跳过、菜单异常阻断和部署后仅复查。
 
-在 OP 管理机上安装一次完整 scripts 目录。站点配置放在 Skill 外，升级脚本时保留。仅首次缺失或版本变化时同步必要文件并核对哈希。不要每次发布重新打包上传脚本。工程代码和站点配置分别维护。
+默认在装有 OP 管理工具的本机执行。打开本 Skill 的 `scripts` 目录，保留同目录依赖，直接运行 PowerShell 命令，无需网络登录或复制脚本到另一台机器。站点配置保存在仓库和 Skill 目录外，升级脚本时保留配置。
 
 - 参照 [solution.example.json](../assets/solution.example.json) 填写 machine、activeSolution、root、solutions。配置路径优先使用 -Profile，其次读取 OP_SOLUTION_PROFILE，最后读取当前用户的 `%LOCALAPPDATA%\OpcenterSkills\solution.json`。-Root 可覆盖 root，配置内相对 root 按配置文件目录解析。旧的显式 -Profile 和 -Root 仍然有效。
 - 每个站点独立配置。不得保存账号、密码、凭据、覆盖或备份授权。站点配置不确定时先核实目标。一次发布使用同一配置，执行前和验收时核对配置哈希。
@@ -27,9 +27,15 @@
 - healthUrl 使用可信的 HTTPS 或本机回环 HTTP 只读地址，禁止凭据和查询串，限制 20 秒，不跟随重定向。仅 2xx 通过。需要登录的 OData 另用授权会话验证，不把 401 当作成功。
 
 ```powershell
-# 在管理机的 scripts 目录运行。变量取自本次发布请求，名称为 .sln 的文件名（去掉扩展名）。
-# 以下各行为不同场景，按需选择。单应用和多应用命令不要连跑。
+# 当前 PowerShell 位于本机 scripts 目录。应用名取 .sln 文件名（去掉扩展名）。
+$appName = '<应用名>'  # 替换成已核实的名称
+# 先预览，检查实际范围。
 .\Update-OpSolution.ps1 -App $appName                    # 预览，无 OP 调用
+```
+
+下列命令分别用于环境检查、单应用部署、复查和多应用部署。按请求选择一条，部署前核对影响范围。多应用使用已确认的名称数组 `$appNames`。
+
+```powershell
 .\Test-OpEnvironment.ps1 -App $appName                  # 仅读取环境和注册信息
 .\Update-OpSolution.ps1 -App $appName -Apply             # 已明确要求部署
 .\Test-OpDeployment.ps1 -App $appName                   # 单独复查，不重新发布
@@ -38,15 +44,28 @@
 
 同一组脚本可以处理不同名称的应用。新工程在站点配置的 solutions 追加一次实际相对路径，先核实已在 OP 注册，之后只传参数。精确匹配忽略大小写，不按前缀或通配符选择，缺失或重名时停止。重复发布时不把应用名固化到脚本中。
 
-SSH 直接用远端已安装的入口。下例的别名和目录替换为目标站点实际值，仅预览。执行时同一命令加 -Apply，已授权覆盖同版时另加 -AllowReplace。检查 SSH 退出码和最后一条结果。断线或超时先核对当前状态，不盲目重发。
+本机预览也可能输出主机、Solution、应用清单和路径。分享排查材料前仅摘录必需的阶段、退出码和已脱敏的错误。不要提交站点文件、终端全文或含连接信息的截图。
+
+## 可选的 SSH 入口
+
+仅当用户指定远程执行时使用。先确认远端 Windows 管理机已有完整脚本目录、站点配置和配套工具。SSH 别名由调用端在仓库外维护，认证交给 SSH 客户端。首次使用或脚本变化时再核对文件与哈希。路径和环境变量按远端登录用户解析。已登录目标机时直接执行上方本机步骤。
+
+以下示例从调用端预览一个应用，假设脚本位于远端登录目录下的 `OpcenterSkills\scripts`。替换两个占位符。复杂名称或多个应用请登录目标机后直接用 PowerShell 参数绑定。
 
 ```powershell
-# 以下为 SSH 单个参数的安全传递示例，复杂名称应使用管理机上的 PowerShell 参数绑定。
-if ($appName -isnot [string] -or $appName -notmatch '^[A-Za-z0-9_][A-Za-z0-9_.-]*$') { throw 'Invalid SSH app tag' }
-ssh op-host powershell.exe -NoProfile -NonInteractive -File .\OpcenterSkills\scripts\Update-OpSolution.ps1 -App $appName
+$sshAlias = '<SSH别名>'
+$appName = '<应用名>'
+if ($sshAlias -cnotmatch '\A[A-Za-z0-9_][A-Za-z0-9_.-]*\z') { throw 'Invalid SSH alias' }
+if ($appName -cnotmatch '\A[A-Za-z0-9_][A-Za-z0-9_.-]*\z') { throw 'Invalid SSH app tag' }
+ssh $sshAlias powershell.exe -NoProfile -NonInteractive -File .\OpcenterSkills\scripts\Update-OpSolution.ps1 -App $appName
+if ($LASTEXITCODE -ne 0) { throw "SSH preview failed ($LASTEXITCODE)" }
 ```
 
-发布入口已串联 [环境预检](../scripts/Test-OpEnvironment.ps1)、[编译](../scripts/Build-OpSolution.ps1) 和 [部署复查](../scripts/Test-OpDeployment.ps1)。直接读取标准输出里的阶段、退出码和耗时。不要再生成 inspect、plan、apply、status、http 等一次性包装脚本，避免重复执行检查。简单查询直接走 SSH。只有工具必须接收脚本文件时，才在执行端加载 [OpSite.ps1](../scripts/OpSite.ps1)，以受信任的脚本块调用 `Invoke-OpTemporaryScript -Body { ... }`。使用唯一临时文件并在 finally 中只清理该文件。不得批量删除历史文件、工程文件或日志。进程强制终止时需核对本次确切路径后再处理。
+明确要求部署时才加 `-Apply`，已授权同版覆盖时另加 `-AllowReplace`。核对退出码和执行结果。断线或超时后先在目标主机复查状态，禁止盲目重发。
+
+## 执行与复查
+
+发布入口已串联[环境预检](../scripts/Test-OpEnvironment.ps1)、[编译](../scripts/Build-OpSolution.ps1)和[部署复查](../scripts/Test-OpDeployment.ps1)。简单查询在选定的执行环境直接运行，不为每项检查生成或上传包装脚本。仅当工具必须接收脚本文件时，在执行端加载 [OpSite.ps1](../scripts/OpSite.ps1)，以受信任的脚本块调用 `Invoke-OpTemporaryScript -Body { ... }`。使用唯一临时文件并在 finally 中只清理该文件。不得批量删除历史文件、工程文件或日志。进程强制终止时核对本次确切路径后再处理。
 
 ## 项目与构建
 
@@ -88,7 +107,7 @@ PackageTag 对应清单内的工程 Tag。备份前验证 Engineering 已有包�
 ### 确定本次范围
 
 - “部署到 OP”按完整流程处理，包含当前 Solution 停服和 updatedb。先说明实际影响，核对管理机、当前活动 Solution、已注册应用、维护时段、服务初始状态。已明确的范围沿用，不逐步重新询问。未确认目标、禁止停服或禁止更新数据库时，不得把完整流程改为部分发布后声称成功。
-- 在目标 OP 管理机的 PowerShell 中执行，使用 SSH 时保持同一台机器上的路径、工具和环境。核实 SITUnifiedVSToolingPlatformBin、SITUnifiedSystemData 及管理工具版本，确认管理工具当前连接的 Solution 与 activeSolution 相同。-Apply 在构建前通过 getsolutioninfo 核实实际活动 Solution，不自动切换，无法识别时停止。当前整套发布命令没有 hostname 和 plant 参数，Include 不能缩小实际停服范围。
+- 在目标 OP 管理机的 PowerShell 中执行，路径、工具和环境均以执行主机为准。核实 SITUnifiedVSToolingPlatformBin、SITUnifiedSystemData 及管理工具版本，确认管理工具当前连接的 Solution 与 activeSolution 相同。-Apply 在构建前通过 getsolutioninfo 核实实际活动 Solution，不自动切换，无法识别时停止。当前整套发布命令没有 hostname 和 plant 参数，Include 不能缩小实际停服范围。
 - 先判定发布对象。单个 App 发布用 -App 加精确的解决方案 Tag，只刷新该 App，然后继续执行第 4 至第 8 阶段。应用已注册且依赖版本未改时，不重新发布其他 Library 或 App。只有明确要求“全流程发布”或全部包时才用 -Full。单独说“部署到 OP”沿用当前任务的明确对象，无法确定时只补问发布范围。
 - 明确涉及多个工程时，通过 packages.reference 核对依赖后按 -Include 列出变更的 Library 和相关 App 或扩展。没有匹配消费方、跨版本引用、工程缺项或应用尚未注册时先处理缺口。清单内的路径相对于 -Root，包标识从各自 Installer 读取。
 - 如没有现成配置，由执行者复制示例至工程外并填入 machine、activeSolution、root、solutions。scope 固定 CurrentSolution。已有同名同版包沿用本次授权，允许覆盖时传 -AllowReplace。旧配置的 rollback 仅为可选备注。禁止将凭据写入配置。样例不包含部署目标或真实备份。

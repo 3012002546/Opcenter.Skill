@@ -250,6 +250,8 @@ if ($missing.Count) {
 
 ### 7. opcenter-packages-build · 初始化、恢复和编译
 
+默认在装有 OP 工具的本机 PowerShell 执行。发布前先用 `.\Update-OpSolution.ps1 -App $appName` 预览。只有明确指定远程执行时才使用[可选的 SSH 入口](opcenter-packages-build/references/publish.md#可选的-ssh-入口)。两种方式都使用执行主机上的站点配置，真实配置与日志放在仓库外。
+
 从已经在 Project Studio 手动创建并保存的 `.sln` 开始。给出解决方案路径、实际依赖顺序、工具链和构建配置。按本次意图选一句即可。
 
 | 想做的操作 | 可直接发送的请求 |
@@ -326,3 +328,18 @@ $solutions = @(
 ```
 
 多个功能块重复传 `--library`。用 `--metadata` 补充同版本系统类型。DbInit 跨文件检查可重复传 `--include`，示例假设定义齐套。编译预演只读工程和清单，实际构建还需要配套的 Visual Studio、Project Studio、MSBuild 和引用包。
+
+## 维护仓库时的提交检查
+
+只安装或使用 Skill 无需配置 Git 钩子。向本仓库提交代码时，在每个新克隆中检查已有的 `core.hooksPath` 和 `pre-commit`。如已有钩子，将下面的 Python 检查接入原流程并保留其退出码。没有其他钩子时，可在仓库根目录执行以下命令启用[提交前检查](.githooks/check_staged.py)。
+
+```sh
+git config --local core.hooksPath .githooks
+git hook run pre-commit
+```
+
+检查器使用 Python 3.10+ 标准库，在本地读取整个 Git 暂存区。若钩子找不到 Python，可用 `git config --local opcenter.python "<Python 可执行文件路径>"` 指定解释器。手动检查可执行 `python .githooks/check_staged.py`。
+
+- `.gitignore` 过滤常见的站点配置、密钥、日志和构建产物。修改配置前先把示例复制到仓库外，保留仓库里的 `*.example.json`。
+- 检查器会拦截常见密钥、明文凭据、SSH 目标、内网 IP、个人邮箱、绝对路径和部分强制暂存的敏感文件。命中时按文件、行号和类别排查，脱敏后重新暂存。二进制、非 UTF-8 文件和符号链接需另行审查。
+- 提交前仍要核对 `git diff --cached` 和提交身份。检查器不会改写历史，也不能识别所有业务数据。可在本仓库用 `git config --local user.email "<GitHub 隐私邮箱>"` 设置自己的 [GitHub noreply 邮箱](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference)。

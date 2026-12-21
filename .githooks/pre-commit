@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+runner=$(git config --local --get opcenter.python || :)
+if [ -n "$runner" ]; then
+    exec "$runner" -B .githooks/check_staged.py
+fi
+if command -v py >/dev/null 2>&1; then
+    exec py -3 -B .githooks/check_staged.py
+fi
+if command -v python3 >/dev/null 2>&1; then
+    exec python3 -B .githooks/check_staged.py
+fi
+exec python -B .githooks/check_staged.py

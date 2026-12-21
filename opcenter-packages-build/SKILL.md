@@ -7,9 +7,11 @@ description: 用于 Siemens Opcenter EX FN/PR 的 Library、App、EApp 初始化
 
 ## “部署到 OP”的默认入口
 
+**默认本机执行。** 从已安装 Opcenter 管理工具的 Windows 主机打开 PowerShell，直接调用本 Skill 的脚本。本机执行无需 SSH。先核对当前主机、站点清单和目标 Solution，缺少工具或目标不符时报告差异，不自动连接其他主机。仅在用户指定远程执行时使用[可选的 SSH 入口](references/publish.md#可选的-ssh-入口)。
+
 **新增菜单或 Model-Driven 模块。** 先查[正式 UI 关联和异常恢复](references/ui-release.md)。明确工厂、UI 应用短名、模块全名和可见入口 Screen 后，按 App 标签配置 `uiModules`。在应用刷新后、打包前核实关联，仅补缺项。未配置时保留原流程，单独报告正式菜单未验证。数据库步骤异常时先停，核对本次事件和状态。不要根据退出码直接启动、重发或自动回收应用池。
 
-**固定入口。** 在管理机一次安装 scripts，按[站点配置与 SSH 用法](references/publish.md)设置工程根目录和发布清单。日常从 scripts 目录用 `.\Update-OpSolution.ps1 -App $appName` 预览，明确部署后加 `-Apply`。已授权同版覆盖才另加 `-AllowReplace`。单个应用传 `-App $appName`，指定多个应用传 `-Include $appNames` 字符串数组。根据本次请求取值，禁止硬编码项目名、按前缀批量匹配或找不到时退回全量。新应用只在站点清单登记相对路径，不改脚本。仅首次安装或文件有变化时同步脚本。通过 SSH 直接复用入口，不为每项检查临时生成或上传 ps1。简单查询直接执行。确实需要临时文件时使用 [OpSite.ps1](scripts/OpSite.ps1) 的 Invoke-OpTemporaryScript，完成或失败都清理本次文件。
+**固定入口。** 按[本机执行与站点配置](references/publish.md#本机执行与站点配置)设置工程根目录和发布清单。从 `scripts` 目录用 `.\Update-OpSolution.ps1 -App $appName` 预览，明确部署后加 `-Apply`。已授权同版覆盖才另加 `-AllowReplace`。单个应用传 `-App $appName`，指定多个应用传 `-Include $appNames` 字符串数组。精确匹配请求的应用名，禁止硬编码、按前缀批量匹配或找不到时退回全量。新应用在站点清单登记相对路径即可。真实站点配置、凭据和原始执行日志留在仓库外。
 
 **预检与验收。** 入口自动执行 [Test-OpEnvironment.ps1](scripts/Test-OpEnvironment.ps1) 和 [Test-OpDeployment.ps1](scripts/Test-OpDeployment.ps1)。预检确认管理机、活动 Solution 与已配置的服务和注册信息。启动后复查配置的 HTTP、数据库列等。验收失败且 Applied=true 时仅复查，不自动重发。未配置的检查、真实业务访问和运行版本单独报告。
 
