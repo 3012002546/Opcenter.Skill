@@ -5,6 +5,8 @@ description: 从 Opcenter Project Studio 功能块、App 或扩展 App 提取实
 
 # 提取 Opcenter 二开契约
 
+**版本核对**　先区分目标平台版本和各包的引用版本。按工程清单匹配 App、宿主和功能块源码，补充元数据时记录其来源版本。升级后用同一公开入口复查别名、参数、响应与 Handler 的对应关系。
+
 ## 协作约定
 
 只读分析源工程，报告写到指定输出路径。独立使用时可从一个 App 或扩展 POM 开始。协作时把 PackageKind、来源全名和版本、HostApp、ServiceAppName、PublishedName、请求与响应形状及 Handler 交给读写双方。每个入口沿来源链接核对参数和实现。缺少外部定义、运行订阅或已部署服务信息时单列待核对项。

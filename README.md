@@ -1,8 +1,82 @@
-# Opcenter 二开 Skill 使用指南
+# Opcenter 二次开发 · 7 个 Codex Skill
 
-**版本适配**　这 7 个 Skill 沿用固定名称，按目标工程的 Opcenter 版本使用。先核对工程清单、引用包和已安装工具链。适配新版本时，在原 Skill 中更新受影响的模型、SDK、UI 组件或构建步骤，并对变更场景做回归。交付时注明实测版本和未验证项。
+从已有工程提取契约，开发后台和页面，配置初始化数据与任务，最后构建和发布。每个 Skill 都能独立安装，也可以一起使用。
 
-在现有工程上开发，先看手里有什么。只有一个菜单名或按钮名时，先查它调用的 App 入口。已经知道公开命令和参数时，可以直接做页面。需要新增写入行为时，先确定由哪个功能块保存数据。
+[单独安装](#单独安装一个-skill) · [安装全部 7 个](#一次安装全部-7-个-skill) · [按任务选 Skill](#按任务选-skill) · [第一次使用](#第一次怎么用)
+
+## 从 GitHub 安装到 Codex
+
+直接把下面任一段复制到 **Codex 对话框**。无需先克隆仓库。
+
+### 单独安装一个 Skill
+
+以后台开发为例。要安装其他 Skill，把链接末尾的目录名换成[选择表](#按任务选-skill)中的名称。链接应指向包含 `SKILL.md` 的目录。
+
+```text
+$skill-installer 请只安装这个 GitHub 目录中的 Skill，已有同名目录时保留原文件。
+https://github.com/3012002546/Opcenter.Skill/tree/main/opcenter-crud-backend
+```
+
+### 一次安装全部 7 个 Skill
+
+```text
+$skill-installer 请从 https://github.com/3012002546/Opcenter.Skill 的 main 分支安装以下 7 个 Skill。
+先检查已安装目录，跳过已有同名项，一次安装其余目录。完成后分别列出已安装、已跳过和失败的项。
+
+opcenter-extract-contracts
+opcenter-crud-backend
+opcenter-crud-page
+opcenter-dbinit
+opcenter-trigger-task
+opcenter-interactive-task
+opcenter-packages-build
+```
+
+**验证安装**　在下一轮对话输入 `$`，查找刚安装的名称。安装了后台 Skill 后，可以直接试用下面这句。
+
+> $opcenter-crud-backend 请用内置示例说明新增一条原因代码时，从 App 入口到 Handler 会经过哪些文件。只讲解，不修改工程。
+
+<details>
+<summary>也可以用 PowerShell 安装（单个或全部）</summary>
+
+需要 Python 3.10+ 和 Codex 自带的 [skill-installer](https://github.com/openai/skills/tree/main/skills/.system/skill-installer)。在同一个 PowerShell 窗口先运行以下两行，再选择一种安装方式。
+
+```powershell
+$codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
+$installer = Join-Path $codexHome 'skills/.system/skill-installer/scripts/install-skill-from-github.py'
+```
+
+**只安装后台 Skill**
+
+```powershell
+python $installer --repo 3012002546/Opcenter.Skill --ref main --path opcenter-crud-backend
+```
+
+**一次安装全部 7 个，跳过已有目录**
+
+```powershell
+$names = @(
+    'opcenter-extract-contracts'
+    'opcenter-crud-backend'
+    'opcenter-crud-page'
+    'opcenter-dbinit'
+    'opcenter-trigger-task'
+    'opcenter-interactive-task'
+    'opcenter-packages-build'
+)
+$missing = @($names | Where-Object {
+    -not (Test-Path -LiteralPath (Join-Path $codexHome "skills/$_"))
+})
+if ($missing.Count) {
+    python $installer --repo 3012002546/Opcenter.Skill --ref main --path @missing
+} else {
+    Write-Output '7 个 Skill 的目录均已存在。'
+}
+```
+
+默认安装到 `~/.codex/skills/`。自定义了 `CODEX_HOME` 时，安装到该目录下的 `skills/`。安装器遇到同名目录会停止。批量命令会先排除已有目录，重复运行只补装缺少的项。更新前请先备份本地改动。
+
+</details>
 
 ## 按任务选 Skill
 
@@ -18,11 +92,13 @@
 
 ## 第一次怎么用
 
-在包含目标工程的工作区打开对话。已加载的 Skill 可用 `$技能名` 点名。未安装时，直接让模型读取对应的 `SKILL.md`。本文的 Skill 路径均相对于 `Opcenter.Skill` 目录。每个 Skill 都能单独使用，复制时保留其目录内的脚本和示例。
+在包含目标工程的工作区打开对话。已安装时用 `$技能名` 点名。如果只下载了仓库，也可以让 Codex 直接读取相应目录的 `SKILL.md`。下文的仓库路径均相对于 `Opcenter.Skill` 目录。
+
+**版本适配**　先核对目标工程的 Opcenter 版本、引用包和工具链。适配新版本时沿用原 Skill 名称，复核受影响的模型、SDK、UI 组件和构建步骤，回归后注明实测版本和未验证项。
 
 例如，先做一次只读检查，把下面的示例包名和工程根目录换成实际值。
 
-> 请读取 `Opcenter.Skill` 目录下的 `opcenter-extract-contracts/SKILL.md`。分析 `<工程根目录>/Projects/AdapterApp` 和 `<工程根目录>/FunctionalBlocks/ProductionData`，把 App 入口、功能块来源、请求和响应、Handler 位置整理到 `<工程根目录>/work/adapter-contracts.md`。未解析引用单列，只生成报告。
+> $opcenter-extract-contracts 分析 `<工程根目录>/Projects/AdapterApp` 和 `<工程根目录>/FunctionalBlocks/ProductionData`，把 App 入口、功能块来源、请求和响应、Handler 位置整理到 `<工程根目录>/work/adapter-contracts.md`。未解析引用单列，只生成报告。
 
 换成自己的需求时，给出**工程位置、业务动作、验收条件和允许的操作范围**。例如“在宿主物料页加一个规格标签，切换物料后只显示当前物料的规格。先列出文件和缺失契约，只做评估”。需要落地时可以改为“修改源码并做静态校验”或“按指定配置编译并核对 ZIP”。
 
