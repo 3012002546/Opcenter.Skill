@@ -1,6 +1,6 @@
 ---
 name: opcenter-dbinit
-description: 为 Opcenter Installer 编制、增量编辑或审阅 DbInit.xml。适用于当前模型及引用功能块中支持初始化的实体实例、逻辑键、复杂属性和跨实体引用，包括首次交付的基础配置。
+description: 为 Opcenter Installer 编制、增量编辑或审阅 DbInit.xml。适用于当前模型及引用功能块的初始数据、逻辑键、复杂属性和跨实体引用，含 Configuration_RF 的 ConfigurationAppDomain、ConfigurationKey 和 ConfigurationKeyMultiValue 三表配置。
 ---
 
 # 编制安装包初始数据
@@ -33,7 +33,47 @@ python scripts/check_dbinit.py "<Installer/Config/包.Dbinit.xml>"
 python scripts/check_dbinit.py definitions.xml --include parameters.xml --require-task-parents
 ```
 
-其他实体的逻辑键、上下文、任务类型、外部引用和数据库现状仍按来源模型及环境核对。对下方任务示例，复制一份参数应报告重复键，改错父版本应在严格模式下失败。
+Configuration_RF 可按下节启用专项检查。其余实体的逻辑键、上下文、任务类型、外部引用和数据库现状仍按来源模型及环境核对。对下方任务示例，复制一份参数应报告重复键，改错父版本应在严格模式下失败。
+
+## ReferenceData 完整示例 · ConfigurationAppDomain 三表初始化
+
+先打开 [Configuration_RF.DbInit.xml](examples/Configuration_RF.DbInit.xml)。需要生成这三类配置时，按这个文件逐个核对实体和嵌套引用。本节命令在本 Skill 目录执行。示例可独立检查，合并到已有文件时只取需要的 `Entity`，保留目标 Installer 生成的 `Section`，不要复制第二个根节点。
+
+**设计建议：** 假设要给演示看板设置默认视图，并分别控制两列是否显示。示例采用 `Configuration_RF` 的实体、属性和导航名，功能块 `DemoBoard_RF`、业务标识和初值均为化名。看板如何消费配置由应用决定。
+
+| 实体 | 本例写入 | 引用和预期结果 |
+|---|---|---|
+| `ConfigurationAppDomain` | `DemoBoard` | 配置域，名称为“演示看板” |
+| `ConfigurationKey` | `DefaultView` | 属于 `DemoBoard`，单值 `System.String`，`Val=Summary` |
+| `ConfigurationKey` | `ColumnVisibility` | 属于 `DemoBoard`，`IsMultiValue=true`。本例没有总开关，父键 `Val=NULL` |
+| `ConfigurationKeyMultiValue` | `DemoBoard.ColumnVisibility.Line` | 属于 `DemoBoard / ColumnVisibility`，`System.Boolean`，`Val=True` |
+| `ConfigurationKeyMultiValue` | `DemoBoard.ColumnVisibility.Note` | 属于同一个多值键，`System.Boolean`，`Val=False` |
+
+### 怎样定位父级
+
+**通用规则：** 先按目标版本的实体定义核对逻辑键和父级导航。下列顺序对应内置 XML 和检查脚本，目标模型不同时先调整示例与校验规则。
+
+1. **域**按 `NId` 找。它是业务配置的分组。XML 的 `domainName` 仍取模板的数据域，本例是 `ReferenceData`。
+2. **键**按 `(ConfigurationAppDomain.NId, NId)` 找。两个不同配置域允许区分同名键。键上的 `ConfigurationAppDomain` 用 `SingleReferenceToParent` 指向域的 `LogicalKey`。
+3. **明细**的参考模型只把自身 `NId` 标为逻辑键。它的 `ConfigurationKey` 引用需要提供父键的完整身份。先写键 `NId=ColumnVisibility`，再在同一个 `LogicalKey` 内嵌入 `ConfigurationAppDomain → LogicalKey → NId=DemoBoard`。明细自身的 `NId` 留在最外层。不要用 `ConfigurationKey_Id`、`ConfigurationAppDomain_Id`、反向集合或硬编码 GUID 代替导航。
+
+**设计建议：** 本例将 `ColumnVisibility` 的 `IsMultiValue` 设为 `true`，并为两条明细写入完整的父键引用。示例不使用多值键的主值。已有业务使用主值时保留它，按目标模型确认能否留空。
+
+**通用规则：** DbInit 按实体定义填写类型名和属性名。本例使用 `System.String`、`System.Boolean` 和 `IsMultiValue`，不要直接照搬命令参数中的 `String`、`Boolean` 或 `IsMultivalue`。两类键都用 `IsProtected=false`，只放非敏感示例值。需要保护的值应走已配置加密的授权入口，不把明文或回读掩码放进初始化文件。
+
+**当前证据限制：** 命令处理程序的判重范围不能证明 DbInit 允许跨父键复用明细 `NId`。本例用带域和键前缀的独立 NId，点号只是命名约定。遇到重名或目标版本模板不同，先核对目标模型和测试库，再决定如何合并。
+
+### 校验、增量合并和回读
+
+```sh
+python scripts/check_dbinit.py examples/Configuration_RF.DbInit.xml --check-configuration
+```
+
+预期首行为 `XML structure OK: 5 entities, 3 types`，三类数量依次为 1、2、2。`--check-configuration` 按上述三个完整类型名查重，核对两层父类型、嵌套 NId、父实例是否随包提供，以及有明细的键是否启用多值。分文件时用 `--include` 补齐父级。父实例只存在于环境时单做结构检查并另行回查。脚本不验证所有字段、业务类型转换、数据库现状或实际导入结果。
+
+- **增量练习**　给同一看板增加“班次列”时，复用域和两个键，只复制一条明细，改自身 NId 为 `DemoBoard.ColumnVisibility.Shift`，更新名称、说明和布尔值，保留两层引用。预期变为 6 个实例，再次合并差异为空。同键不同值先报告冲突，库内已有值另走授权变更。
+- **反例**　在副本中删除明细引用内的域、把父键改为 `DefaultView` 或复制同一条明细，专项检查应分别报父键不完整、父键未启用多值、明细重复。
+- **测试库回读**　核对生成的数据包及测试库更新日志。按 `NId=DemoBoard` 取得域 Id，传给 `GetConfigurationKeyList(ConfigurationAppDomain_Id)`。核对 `DefaultView` 和 `ColumnVisibility`，再将后者的 Id 传给 `GetConfigurationKeyMultiValueList(ConfigurationKey_Id)`，逐条核对 Line、Note 的完整 NId 和值。单值键下不应出现这两行。记录包版本、环境、操作者、时间及回读差异。函数参数见 `Configuration App Reference Guide → Reading Functions`。
 
 ## 内置示例：按父级逻辑键增加一个状态
 

@@ -71,11 +71,15 @@
 
 # 真实工程按一个类库一次执行，变量替换为本次改动文件及对应工程
 & ./scripts/Test-OpHandlerStyle.ps1 -Path $changedSources -Project $handlerProject -Verbose
+
+# 额外列出需要复核翻译能力的表达式
+& ./scripts/Test-OpHandlerStyle.ps1 -Path $changedSources -ReviewQueries -ReportOnly
 ```
 
 | 层次 | 通过条件 |
 | --- | --- |
 | 配对及项目登记 | 任传一半即查两份文件。传入 -Project 时，传统显式工程每份源文件须恰有一条对应 Compile Include。脚本按字面路径核对，不求值条件、通配符和导入。涉及这些机制时另核对 MSBuild 实际编译项。 |
 | 静态检查 | 默认发现问题即列出文件、行、规则并抛错。检查 C# 语法、缩进倍数、块括号、命名首字母、入口摘要、SDK 大小写、注册转发、构造括号、空 catch 和错误重抛。执行壳只检查语法和配对契约。-ContractOnly 仅用于历史接口比对，-ReportOnly 仅供诊断，不能作为新代码验收通过依据。 |
+| 查询复核 | 使用 `-ReviewQueries -ReportOnly` 诊断直接调用链，按[查询示例](query-expressions.md)复核命中项、分段查询、数据量和 OData 分页。默认风格检查不启用该项。 |
 | 人工复核 | 对照同类样例检查命名含义、using 顺序、实际缩进层次、摘要准确性、授权、审计、错误码、状态及并发语义。修改旧文件遇到存量问题时对比改前报告并逐项列明，禁止无关重排。 |
 | 构建与行为 | 在目标版本核对生成类型和程序集，构建受影响项目及 Installer。验证成功、重复、非法、无权、过期版本、失败回滚和写后回读，明确哪些只做了模拟。报告编译警告、Engineering 复制与服务器部署各自状态。 |

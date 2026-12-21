@@ -121,7 +121,7 @@ App / EApp 模板将 `.pmproj` 视作 Model。RemoteArtifacts 依赖 Model，Com
 
 ## 按需安装用户指定的引用包
 
-仅在用户明确要求安装时进入本节。没有指定包或出现多个无法确定的候选版本时，先确认包名、版本或 ZIP。对照现有清单，同名同版本已登记就跳过，不重复安装。版本不同时，只有用户明确要求升级才在 Installed 中使用 Update。基础 App ZIP 需先核对 EApp 宿主绑定，切换宿主单独处理。OP2307.0001 的补丁版工程新增引用受限，遇到主版本冲突时列明双方包名和版本，保留原版本。
+仅在用户明确要求安装时进入本节。没有指定包或出现多个无法确定的候选版本时，先确认包名、版本或 ZIP。对照现有清单，同名同版本已登记就跳过，不重复安装。版本不同时，只有用户明确要求升级才在 Installed 中使用 Update。基础 App ZIP 需先核对 EApp 宿主绑定，切换宿主单独处理。补丁版工程先核对目标版本对新增引用的限制，遇到主版本冲突时列明双方包名和版本，保留原版本。
 
 1. 读取 ZIP 根目录 `Manifest.xml` 的 `projectmanifest/header`，核对 `name`、`version`、`type`。工程站的包库通常是 `%SITUnifiedSystemData%\Engineering\Packages`，默认位于 `%ProgramData%\Siemens\SimaticIT\Unified\Engineering\Packages`。Library 及依赖 ZIP 放 `FunctionalBlocks`，宿主 Project 放 `Projects`。保留 ZIP 原件。仅向获准写入的包库添加文件，同名不同内容应先确认。
 2. 用配套 Visual Studio 打开解决方案，双击 **Solution Items → packages.reference**。进入 **Browse**，选中指定包及版本，检查 **Dependencies**。如果需要额外添加用户未指定的引用，先列明并确认范围。点 **Install**，完成后保存并按提示重新加载。安装阶段不额外运行全量恢复。
@@ -137,7 +137,7 @@ App / EApp 模板将 `.pmproj` 视作 Model。RemoteArtifacts 依赖 Model，Com
 2. **独立恢复**。单独启动一次 MSBuild，对 `Siemens.SimaticIt.ReferenceManager.targets` 执行 `/t:RestoreSimaticITUAFPackage`，传入当前解决方案目录和 `packages.reference`。无论模型是否已配置 BeforeBuild 都执行此步。等待恢复进程结束，退出码非零立即停止，不启动解决方案编译。
 3. **解决方案编译**。另起 MSBuild 进程对 `.sln` 执行 `Build` 或 `Rebuild`。模型参与构建时，已配置的 BeforeBuild 仍会自动刷新。保留这个调用，不用它抵消步骤 2。
 
-OP2307 的 VS 菜单 Restore Packages 通过 `OnRestore` 调用 `ReferenceResolver.RestorePackages()`，随后重载解决方案。命令行使用 Siemens 的 `RestorePackages` 构建任务，调用同一恢复方法，不操作 VS 界面。模型 BeforeBuild 也能触发这个任务。因此“一次”指每个解决方案编译前的一次独立调用，构建期间还可能再次检查或刷新缓存。
+先核对目标 Project Studio 的恢复任务与模型 `BeforeBuild` 配置。随附脚本调用 Siemens 的 `RestorePackages` 构建任务，不操作 VS 界面。每个解决方案编译前独立恢复一次。若模型 `BeforeBuild` 也触发恢复，构建期间还可能再次检查或刷新缓存。
 
 用 `-PlanOnly` 分开核对 `RestoreMode`（`Standalone` 表示独立恢复）和 `BeforeBuildRefresh`（模型是否配置刷新）。出现 `Review` 时先处理 `RestoreProblems`。`RestoreArguments` 和 `Arguments` 分别是恢复与编译参数。用日志和 `RestoreExitCode` 核对恢复结果，另行报告编译退出码。
 
@@ -160,7 +160,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
 
 ## VS 批量编译与验收
 
-默认按 OP 版本选择工具链。2407 之前用 VS 2017，2407 起用 VS 2022。OP2307.0001 使用 VS 2017 15.9、.NET Framework 4.7.2 Developer Pack 和 Project Studio。其他版本要核对工程站配套工具和 targets。
+先按目标 Opcenter 版本核对工程站的 Project Studio、Visual Studio、MSBuild、.NET Framework Developer Pack 和 Siemens targets。下例的 `$vsVersion` 取已核实的 VS 年份。脚本支持 `2017` 和 `2022`，默认值仅用于兼容既有调用。其他工具链需先适配脚本并回归。
 
 按清单中的包全名和版本确定依赖顺序，将上游解决方案排在使用它的下游解决方案之前。下例假设 App 引用 Library，EApp 扩展该 App。只列出本次要处理的解决方案。批量传参用 PowerShell 调用运算符 `&`。单工程可直接传 `-Solution $solution`。
 
@@ -172,7 +172,7 @@ $solutions = @(
     (Join-Path $root 'ExtensionProjects\SampleExtension\SampleExtension.sln')
 )
 $build = '.\scripts\Build-OpSolution.ps1'
-$plan = & $build -Solution $solutions -VSVersion 2017 -PlanOnly
+$plan = & $build -Solution $solutions -VSVersion $vsVersion -PlanOnly
 $plan | Format-Table Step, Tag, Upstream, RestoreMode, BeforeBuildRefresh, RestoreProblems -AutoSize
 $plan | ForEach-Object { $_.ExternalPackages } | Sort-Object -Unique
 ```

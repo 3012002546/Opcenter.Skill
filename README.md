@@ -1,6 +1,6 @@
 # Opcenter 二开 Skill 使用指南
 
-**当前适用版本为 Opcenter 2307。** 后续适配新版本时，按目标版本复核模型、平台 API、UI 组件和构建工具链，完成回归验证后再更新适用版本。
+**版本适配**　这 7 个 Skill 沿用固定名称，按目标工程的 Opcenter 版本使用。先核对工程清单、引用包和已安装工具链。适配新版本时，在原 Skill 中更新受影响的模型、SDK、UI 组件或构建步骤，并对变更场景做回归。交付时注明实测版本和未验证项。
 
 在现有工程上开发，先看手里有什么。只有一个菜单名或按钮名时，先查它调用的 App 入口。已经知道公开命令和参数时，可以直接做页面。需要新增写入行为时，先确定由哪个功能块保存数据。
 
@@ -62,11 +62,13 @@
 
 ### 4. opcenter-dbinit · 把初始配置放进 Installer
 
-提供目标 `.iproj`、实体来源、逻辑键、初值和父级引用。按模型生成的 DBInit 架构确定可初始化的实体和关系。内置示例覆盖 ReferenceData 状态、MasterData 任务定义及参数、OperationalData 接口配置。Automation 应用数据走产品专用配置流程。
+提供目标 `.iproj`、实体来源、逻辑键、初值和父级引用。按模型生成的 DBInit 架构确定可初始化的实体和关系。内置示例覆盖 ReferenceData 状态和 [Configuration_RF 三表完整 XML](opcenter-dbinit/examples/Configuration_RF.DbInit.xml)、MasterData 任务定义及参数、OperationalData 接口配置。Automation 应用数据走产品专用配置流程。
+
+> $opcenter-dbinit 参考 ConfigurationAppDomain 三表示例，给 DemoBoard 配置默认视图 Summary，显示产线列、隐藏备注列。先查域和键，再补多值行，按完整父键合并并用 `--check-configuration` 校验。
 
 > $opcenter-dbinit 在指定 Installer 的 MasterData 区段为已有任务定义 ReviewPrecedingSteps 的 01 版补一个输入参数。按定义 NId、Revision 和参数 NId 核对父键与重复项。先列同键冲突，再生成 XML 差异并做结构检查。
 
-同一份输入第二次合并应无新增差异。脚本检查 XML 结构、任务定义与参数完整键、重复项和父级匹配。外部父定义默认列为待核对，要求随包提供时开启严格检查。其他实体的业务键、环境依赖和已存在数据仍须按模型及目标库核实。见 [三个域的内置示例](opcenter-dbinit/SKILL.md)。
+同一份输入第二次合并应无新增差异。脚本默认检查 XML 结构、任务键及父定义。Configuration_RF 域和键随包提供时可加 `--check-configuration` 检查重复键、嵌套父引用和多值标记。其他实体的业务键、环境依赖和已存在数据仍须按模型及目标库核实。见 [三个域的内置示例](opcenter-dbinit/SKILL.md)。
 
 ### 5. opcenter-trigger-task · 状态变化后自动执行
 

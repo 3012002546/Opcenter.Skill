@@ -12,6 +12,7 @@ param(
     [string]$RoslynBin=$PSHOME,
     [ValidateNotNullOrEmpty()][string]$ErrorCodePattern='^-[1-9]\d{3}$',
     [switch]$ContractOnly,
+    [switch]$ReviewQueries,
     [switch]$ReportOnly
 )
 $ErrorActionPreference='Stop'
@@ -35,6 +36,37 @@ function Get-StyleText($node) {
     if (!$node) { return '' }
     return (($node.DescendantTokens() | ForEach-Object { $_.Text }) -join '')
 }
+function Test-QueryChain($file,$source) {
+    # Walk the fluent receiver only. Stop before LINQ to Objects or a scalar result.
+    $projection=$source.Expression.Name.Identifier.ValueText -ceq 'ProjectionQuery'
+    $call=$source
+    while ($call.Parent -is [Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax] -and
+           $call.Parent.Parent -is [Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax]) {
+        $call=$call.Parent.Parent
+        $op=$call.Expression.Name.Identifier.ValueText
+        if ($op -cin 'ToList','ToArray','AsEnumerable','ToDictionary','ToLookup','ToHashSet') { break }
+        foreach ($argument in $call.ArgumentList.Arguments) {
+            $lambda=$argument.Expression
+            if ($lambda -isnot [Microsoft.CodeAnalysis.CSharp.Syntax.LambdaExpressionSyntax]) { continue }
+            $names=if ($lambda -is [Microsoft.CodeAnalysis.CSharp.Syntax.SimpleLambdaExpressionSyntax]) {
+                $lambda.Parameter.Identifier.ValueText
+            } else { foreach ($p in $lambda.ParameterList.Parameters) { $p.Identifier.ValueText } }
+            foreach ($part in $lambda.Body.DescendantNodesAndSelf()) {
+                $kind=$part.GetType().Name
+                if ($kind -in 'InvocationExpressionSyntax','ElementAccessExpressionSyntax') {
+                    Add-StyleIssue $file (Get-StyleLine $part) 'QueryExpression' "Review $op method/indexer translation or move computation outside the query."
+                } elseif ($kind -eq 'MemberAccessExpressionSyntax' -and
+                          $part.Expression.ToString() -cin 'command','readingFunction','row','DateTime','DateTimeOffset' -and
+                          $part.Expression.ToString() -cnotin $names) {
+                    Add-StyleIssue $file (Get-StyleLine $part) 'QueryParameter' "Extract the external value before $op."
+                } elseif ($projection -and $kind -eq 'BinaryExpressionSyntax' -and $part.OperatorToken.Text -in '&&','||') {
+                    Add-StyleIssue $file (Get-StyleLine $part) 'ProjectionCondition' 'Check database boundaries and predicate translation. Chained Where means AND only.'
+                }
+            }
+        }
+        if ($op -cnotin 'Where','Select','Include','OrderBy','OrderByDescending','ThenBy','ThenByDescending','Skip','Take','Distinct','GroupBy','SelectMany','Join','GroupJoin','AsQueryable') { break }
+    }
+}
 function Test-StyleLayout($file,$raw,$root) {
     $n=0
     $lines=$raw -split '\r?\n'
@@ -46,6 +78,12 @@ function Test-StyleLayout($file,$raw,$root) {
     }
     foreach ($node in $root.DescendantNodes()) {
         $kind=$node.GetType().Name
+        if ($ReviewQueries -and $kind -eq 'InvocationExpressionSyntax' -and
+            $node.Expression -is [Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax] -and
+            $node.Expression.Name.Identifier.ValueText -cin 'Query','ProjectionQuery' -and
+            $node.Expression.Expression.ToString() -cmatch '^(this\.)?[pP]latform$') {
+            Test-QueryChain $file $node
+        }
         $n=Get-StyleLine $node
         if ($kind -in 'BlockSyntax','ClassDeclarationSyntax','NamespaceDeclarationSyntax','SwitchStatementSyntax') {
             $open=$node.OpenBraceToken.GetLocation().GetLineSpan().StartLinePosition.Line

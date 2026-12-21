@@ -29,8 +29,10 @@ namespace Example.OperationalData.OrderRules.OPModel.Commands
                 return response;
             }
 
+            var orderId = command.Id;
             var order = platform.Query<IWorkOrder>()
-                .FirstOrDefault(item => item.Id == command.Id);
+                .Where(item => item.Id == orderId)
+                .SingleOrDefault();
             if (order == null)
             {
                 return new SetWorkOrderStatus.Response(new ExecutionError(MissingWorkOrder, "未找到开工工单。"));

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Sections>
+  <!-- 教学用功能块。合并时保留目标 Installer 生成的 Section。 -->
+  <Section engineeringLevel="LibraryFunctionalBlock" implementationName="DemoBoard_RF" domainName="ReferenceData">
+    <Entity type="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationAppDomain">
+      <Property name="NId" kind="Plain" value="DemoBoard" />
+      <Property name="Name" kind="Plain" value="演示看板" />
+      <Property name="Description" kind="Plain" value="看板的默认视图和列显示选项" />
+      <Property name="IsSystemDefined" kind="Plain" value="false" />
+    </Entity>
+
+    <!-- 单值键直接保存视图代码。 -->
+    <Entity type="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationKey">
+      <Property name="NId" kind="Plain" value="DefaultView" />
+      <Property name="Name" kind="Plain" value="默认视图" />
+      <Property name="Description" kind="Plain" value="首次打开看板时使用的视图代码" />
+      <Property name="Type" kind="Plain" value="System.String" />
+      <Property name="Val" kind="Plain" value="Summary" />
+      <Property name="IsProtected" kind="Plain" value="false" />
+      <Property name="Category" kind="Plain" value="Engineering" />
+      <Property name="IsMultiValue" kind="Plain" value="false" />
+      <Property name="IsSystemDefined" kind="Plain" value="false" />
+      <Property name="ConfigurationAppDomain" kind="SingleReferenceToParent">
+        <LogicalKey entityType="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationAppDomain">
+          <Property name="NId" kind="Plain" value="DemoBoard" />
+        </LogicalKey>
+      </Property>
+    </Entity>
+
+    <!-- 多值键本例不设总开关，每列各有一个布尔值。 -->
+    <Entity type="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationKey">
+      <Property name="NId" kind="Plain" value="ColumnVisibility" />
+      <Property name="Name" kind="Plain" value="列显示选项" />
+      <Property name="Description" kind="Plain" value="按列控制演示看板的可见性" />
+      <Property name="Type" kind="Plain" value="System.Boolean" />
+      <Property name="Val" kind="Plain" value="NULL" />
+      <Property name="IsProtected" kind="Plain" value="false" />
+      <Property name="Category" kind="Plain" value="Engineering" />
+      <Property name="IsMultiValue" kind="Plain" value="true" />
+      <Property name="IsSystemDefined" kind="Plain" value="false" />
+      <Property name="ConfigurationAppDomain" kind="SingleReferenceToParent">
+        <LogicalKey entityType="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationAppDomain">
+          <Property name="NId" kind="Plain" value="DemoBoard" />
+        </LogicalKey>
+      </Property>
+    </Entity>
+
+    <!-- 每行先定位键，再在键的 LogicalKey 内定位域。 -->
+    <Entity type="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationKeyMultiValue">
+      <Property name="NId" kind="Plain" value="DemoBoard.ColumnVisibility.Line" />
+      <Property name="Name" kind="Plain" value="产线列" />
+      <Property name="Description" kind="Plain" value="显示产线列" />
+      <Property name="Type" kind="Plain" value="System.Boolean" />
+      <Property name="Val" kind="Plain" value="True" />
+      <Property name="IsSystemDefined" kind="Plain" value="false" />
+      <Property name="ConfigurationKey" kind="SingleReferenceToParent">
+        <LogicalKey entityType="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationKey">
+          <Property name="NId" kind="Plain" value="ColumnVisibility" />
+          <Property name="ConfigurationAppDomain" kind="SingleReferenceToParent">
+            <LogicalKey entityType="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationAppDomain">
+              <Property name="NId" kind="Plain" value="DemoBoard" />
+            </LogicalKey>
+          </Property>
+        </LogicalKey>
+      </Property>
+    </Entity>
+
+    <Entity type="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationKeyMultiValue">
+      <Property name="NId" kind="Plain" value="DemoBoard.ColumnVisibility.Note" />
+      <Property name="Name" kind="Plain" value="备注列" />
+      <Property name="Description" kind="Plain" value="隐藏备注列" />
+      <Property name="Type" kind="Plain" value="System.Boolean" />
+      <Property name="Val" kind="Plain" value="False" />
+      <Property name="IsSystemDefined" kind="Plain" value="false" />
+      <Property name="ConfigurationKey" kind="SingleReferenceToParent">
+        <LogicalKey entityType="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationKey">
+          <Property name="NId" kind="Plain" value="ColumnVisibility" />
+          <Property name="ConfigurationAppDomain" kind="SingleReferenceToParent">
+            <LogicalKey entityType="Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel.ConfigurationAppDomain">
+              <Property name="NId" kind="Plain" value="DemoBoard" />
+            </LogicalKey>
+          </Property>
+        </LogicalKey>
+      </Property>
+    </Entity>
+  </Section>
+</Sections>

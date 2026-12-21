@@ -1,5 +1,5 @@
 #requires -Version 5.1
-# OP 2307 standard UI application manifests. Never infer UI targets from a package prefix.
+# Opcenter UI application manifests. Never infer UI targets from a package prefix.
 function Get-OpUiTargets($Config,$Packages) {
     if ('uiModules' -notin $Config.PSObject.Properties.Name) { return }
     if ($Config.uiModules -isnot [array] -or $Config.activeSolution -notmatch '^[\w-]+(\.[\w-]+)*$') {

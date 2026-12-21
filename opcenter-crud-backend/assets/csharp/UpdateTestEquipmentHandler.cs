@@ -33,7 +33,10 @@ namespace Example.MasterData.EquipmentLibrary.MSModel.Commands
                 return new UpdateTestEquipment.Response(new ExecutionError(EquipmentErrorCodes.MissingId, "请提供设备标识。"));
             }
 
-            var entity = platform.Query<ITestEquipment>().FirstOrDefault(x => x.Id == command.Id);
+            var equipmentId = command.Id;
+            var entity = platform.Query<ITestEquipment>()
+                .Where(x => x.Id == equipmentId)
+                .SingleOrDefault();
             var existingError = EquipmentRules.CheckExisting(entity, command.ExpectedVersion, command.Reason);
 
             if (existingError != null)
@@ -65,7 +68,8 @@ namespace Example.MasterData.EquipmentLibrary.MSModel.Commands
                 return new UpdateTestEquipment.Response(error);
             }
 
-            if (platform.Query<ITestEquipment>().Any(x => x.Code == row.Code && x.Id != command.Id))
+            var code = row.Code;
+            if (platform.Query<ITestEquipment>().Where(x => x.Code == code).Any(x => x.Id != equipmentId))
             {
                 return new UpdateTestEquipment.Response(new ExecutionError(EquipmentErrorCodes.DuplicateCode, "设备编码已存在。"));
             }

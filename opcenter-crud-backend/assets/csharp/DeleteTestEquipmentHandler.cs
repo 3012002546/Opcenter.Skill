@@ -32,7 +32,10 @@ namespace Example.MasterData.EquipmentLibrary.MSModel.Commands
                 return new DeleteTestEquipment.Response(new ExecutionError(EquipmentErrorCodes.MissingId, "请提供设备标识。"));
             }
 
-            var entity = platform.Query<ITestEquipment>().FirstOrDefault(x => x.Id == command.Id);
+            var equipmentId = command.Id;
+            var entity = platform.Query<ITestEquipment>()
+                .Where(x => x.Id == equipmentId)
+                .SingleOrDefault();
             var existingError = EquipmentRules.CheckExisting(entity, command.ExpectedVersion, command.Reason);
 
             if (existingError != null)

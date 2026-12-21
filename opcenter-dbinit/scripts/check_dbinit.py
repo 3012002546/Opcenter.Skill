@@ -1,4 +1,4 @@
-"""Check DbInit structure and TSK_MS task keys across one delivery (Python 3.10+)."""
+"""Check DbInit structure, TSK_MS keys and optionally a complete Configuration_RF delivery."""
 
 import argparse
 from collections import Counter
@@ -50,12 +50,17 @@ def check_properties(node):
 
 
 TASK_DEFINITION = "Siemens.SimaticIT.MasterData.TSK_MS.MSModel.DataModel.TaskDefinition"
+CONFIG_MODEL = "Siemens.OpcenterEX.ReferenceData.Configuration_RF.RFModel.DataModel."
+DOMAIN = "ConfigurationAppDomain"
+KEY = "ConfigurationKey"
+VALUE = "ConfigurationKeyMultiValue"
+CONFIG_TYPES = {CONFIG_MODEL + name for name in (DOMAIN, KEY, VALUE)}
 
 
-def key_value(node, name):
+def key_value(node, name, context="task"):
     prop = node.find(f"Property[@name='{name}']")
     if prop is None or prop.get("kind") != "Plain" or prop.get("value", "").strip() in ("", "NULL"):
-        raise ValueError(f"missing task key {name}")
+        raise ValueError(f"missing {context} key {name}")
     return prop.get("value")
 
 
@@ -71,7 +76,47 @@ def task_key(entity):
     return None
 
 
-def inspect(path, keys=None):
+def config_parent(node, name):
+    parent = node.find(f"Property[@name='{name}'][@kind='SingleReferenceToParent']/LogicalKey")
+    if parent is None or parent.get("entityType") != CONFIG_MODEL + name:
+        raise ValueError(f"expected {name} parent key of type {CONFIG_MODEL + name}")
+    return parent
+
+
+def collect_config(entity, config, location):
+    kind = entity.get("type").removeprefix(CONFIG_MODEL)
+    nid = key_value(entity, "NId", kind)
+    parent = None
+    multi = False
+    identity = (kind, nid)
+    if kind == KEY:
+        domain = key_value(config_parent(entity, DOMAIN), "NId", DOMAIN)
+        identity = (KEY, domain, nid)
+        parent = (DOMAIN, domain)
+        flag = entity.find("Property[@name='IsMultiValue'][@kind='Plain']")
+        multi = flag is not None and flag.get("value").lower() == "true"
+    elif kind == VALUE:
+        key = config_parent(entity, KEY)
+        domain = key_value(config_parent(key, DOMAIN), "NId", DOMAIN)
+        parent = (KEY, domain, key_value(key, "NId", KEY))
+    if identity in config:
+        raise ValueError(f"duplicate configuration key {identity}, first at {config[identity][0]}")
+    config[identity] = location, parent, multi
+
+
+def check_config(config):
+    if not config:
+        raise ValueError("no Configuration_RF entities found")
+    for identity, (location, parent, _) in config.items():
+        if parent is None:
+            continue
+        if parent not in config:
+            raise ValueError(f"{location}: {identity} missing parent {parent}")
+        if identity[0] == VALUE and not config[parent][2]:
+            raise ValueError(f"{location}: {identity} requires IsMultiValue=true on {parent}")
+
+
+def inspect(path, keys=None, config=None):
     if keys is None:
         keys = {}
     root = ET.parse(path).getroot()
@@ -86,11 +131,14 @@ def inspect(path, keys=None):
             required(entity, "type")
             try:
                 check_properties(entity)
+                location = f"{path} Section {number}, entity {index}"
+                if config is not None and entity.get("type") in CONFIG_TYPES:
+                    collect_config(entity, config, location)
                 key = task_key(entity)
                 if key:
                     if key in keys:
                         raise ValueError(f"duplicate task key {key}, first at {keys[key]}")
-                    keys[key] = f"{path} Section {number}, entity {index}"
+                    keys[key] = location
             except ValueError as error:
                 raise ValueError(f"{section.get('implementationName')}, entity {index} ({entity.get('type')}): {error}") from error
             counts[entity.get("type")] += 1
@@ -104,14 +152,22 @@ def main():
                         help="Additional DbInit file from the same delivery (repeatable)")
     parser.add_argument("--require-task-parents", action="store_true",
                         help="Fail if a task parameter references a definition outside the supplied files")
+    parser.add_argument("--check-configuration", action="store_true",
+                        help="Check the sample Configuration_RF keys and require parents in the supplied files")
     args = parser.parse_args()
-    try:
-        counts = Counter()
-        keys = {}
-        for path in [args.file, *args.include]:
-            counts.update(inspect(path, keys))
-    except (OSError, ET.ParseError, ValueError) as error:
-        parser.exit(1, f"{path}: {error}\n")
+    counts = Counter()
+    keys = {}
+    config = {} if args.check_configuration else None
+    for path in [args.file, *args.include]:
+        try:
+            counts.update(inspect(path, keys, config))
+        except (OSError, ET.ParseError, ValueError) as error:
+            parser.exit(1, f"{path}: {error}\n")
+    if config is not None:
+        try:
+            check_config(config)
+        except ValueError as error:
+            parser.exit(1, f"{error}\n")
     external = {key[:2] for key in keys if len(key) == 3 and key[:2] not in keys}
     for nid, revision in sorted(external):
         print(f"Unresolved TaskDefinition: NId={nid}, Revision={revision}")

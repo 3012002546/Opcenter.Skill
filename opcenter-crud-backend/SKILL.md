@@ -1,17 +1,19 @@
 ---
 name: opcenter-crud-backend
-description: 为 Opcenter 实体开发 CRUD 后台。用于新增或扩展实体、在 Project Studio 中建模 Command 或 Reading Function、为普通命令、复合命令或读取函数生成 Handler 文件对、添加预检查 PreChecks（PRECHECK）与后置动作 PostActions（POSTCOMMAND）、检查 C# 风格、分派签名与项目登记，以及在独立 App（FBApp）或宿主 App 的扩展包（FBExtAp）中提供读写入口。
+description: 为 Opcenter 实体开发 CRUD 后台。用于新增或扩展实体、在 Project Studio 中建模 Command 或 Reading Function、为普通命令、复合命令或读取函数生成 Handler 文件对、添加预检查 PreChecks（PRECHECK）与后置动作 PostActions（POSTCOMMAND）、排查 Query 和 ProjectionQuery 的 LINQ 翻译与分页问题、检查 C# 风格、分派签名与项目登记，以及在独立 App（FBApp）或宿主 App 的扩展包（FBExtAp）中提供读写入口。
 ---
 
 # Opcenter CRUD 后台开发
 
-本 Skill 面向 Opcenter 2307。单独安装时保留 `SKILL.md`、`references/`、`assets/` 和 `scripts/`，下文的脚本命令均从本 Skill 根目录执行。无目标工程时可使用内置示例学习和自检。接入实际工程时再核对其模型、SDK 版本和发布配置。
+单独安装时保留 `SKILL.md`、`references/`、`assets/` 和 `scripts/`，下文的脚本命令均从本 Skill 根目录执行。无目标工程时可使用内置示例学习和自检。接入实际工程时先核对目标 Opcenter 版本、模型、SDK 和发布配置。
+
+编写或审查任何 Handler 查询前，先按[查询表达式规则](#查询提供程序能翻译的表达式)划分服务端和内存处理。查询里只放简单条件和字段投影，默认把计算放在查询外。
 
 已有命令需要在执行前拒绝请求，或在处理程序返回后追加逻辑时，先读[预检查 PreChecks 与后置动作 PostActions](references/command-extensions.md)。从实际 App 的发布入口追到基础命令。以 `OF` 指向的类型识别调用对象，以扩展自己的全名识别处理程序。
 
 ## 新建实体先交代平台已有字段
 
-**通用规则：** 以下字段以 OP2307、平台 7.1 的设备示例说明。开始建模时先向用户列出所选实体类型的继承字段及来源。新工程尚无程序集时使用下表并明确标注样例范围，生成后再核验。不能将这一份清单直接套给所有 Facet、投影或平台版本。
+**通用规则：** 以下继承字段以随附的设备示例说明。开始建模时先向用户列出所选实体类型的继承字段及来源。新工程尚无程序集时使用下表并明确标注样例范围，生成后再核验。不能将这一份清单直接套给所有 Facet、投影或平台版本。
 
 | 来源 | 示例字段 |
 | --- | --- |
@@ -263,7 +265,7 @@ platform.Submit(item);
 | FBExtAp，复用宿主已公开的实体 | `ProjectionQuery<宿主实体>()` | 宿主 POM 的 `.DataModel.ReadingModel` | 宿主包的 `.PublicModel.dll` |
 | FBExtAp，读扩展新增的实体链接或本地读模型 | `ProjectionQuery<扩展生成类>()` | 扩展 POM 的 `.DataModel.ReadingModel` | 扩展模型生成的 `.PublicModel.dll` |
 
-**同域示例。** 以下在 `SettingsLibrary` 中对同一个 `ConfigurationEntry` 分别使用两种模型。类型短名相同，可在文件顶部给命名空间起别名。第一种写法见项目更新命令，第二种按同域投影规则展开。
+**同域示例。** 以下在 `SettingsLibrary` 中对同一个 `ConfigurationEntry` 分别使用两种模型。类型短名相同，可在文件顶部给命名空间起别名。
 
 ```csharp
 using Tx = Demo.Integration.OperationalData.SettingsLibrary.OPModel.DataModel;
@@ -271,30 +273,43 @@ using Read = Demo.Integration.OperationalData.SettingsLibrary.OPModel.DataModel.
 
 // 以下放在 CommandHandler 方法体内
 var id = command.Id;
-var entity = platform.Query<Tx.IConfigurationEntry>().FirstOrDefault(x => x.Id == id);
-var projection = platform.ProjectionQuery<Read.IConfigurationEntry>().FirstOrDefault(x => x.Id == id);
+var entity = platform.Query<Tx.IConfigurationEntry>().Where(x => x.Id == id).SingleOrDefault();
+var projection = platform.ProjectionQuery<Read.IConfigurationEntry>()
+    .Where(x => x.Id == id).Select(x => new { x.NId }).SingleOrDefault();
 ```
 
 同一根命令链在 `Submit` 后需要立即回读或修改实体时，用事务模型的 `Query`。投影在该事务外读取，只用于读，无法确认本事务刚创建的记录。事务接口与投影接口即使短名相同，混用也可能直到运行时才报错。
 
-**跨域示例。** 功能块 `SettingsLibrary`（OP）同时读取 MS 的物料和 RF 的单位。以下用教学命令 `ResolveUnit` 表示调用方，物料有多个修订时按请求修订筛选。
+**跨域示例。** 功能块 `SettingsLibrary`（OP）同时读取 MS 的物料和 RF 的单位。以下用教学命令 `ResolveUnit` 表示调用方，物料有多个修订时按请求修订筛选。示例要求唯一匹配。未指定修订且命中多条时提示补充条件，不推断哪个修订有效。
 
 ```csharp
 using MS = Siemens.SimaticIT.MasterData.MAT_MS.MSModel.DataModel.ProjectionModel;
 using RF = Siemens.SimaticIT.ReferenceData.UDM_RF.RFModel.DataModel.ProjectionModel;
 
 // OperationalData CommandHandler 方法体
-var materials = platform.ProjectionQuery<MS.IMaterial>().Where(x => x.NId == command.MaterialNId);
-if (!string.IsNullOrEmpty(command.MaterialRevision))
+var materialNId = command.MaterialNId;
+var revision = command.MaterialRevision;
+var materials = platform.ProjectionQuery<MS.IMaterial>().Where(x => x.NId == materialNId);
+if (!string.IsNullOrEmpty(revision))
 {
-    materials = materials.Where(x => x.Revision == command.MaterialRevision);
+    materials = materials.Where(x => x.Revision == revision);
 }
-var material = materials.FirstOrDefault();
-if (material == null)
+var matches = materials.OrderBy(x => x.Id).Take(2).Select(x => x.UoMNId).ToList();
+if (matches.Count == 0)
 {
     return new ResolveUnit.Response(new ExecutionError(ExampleErrorCodes.MaterialMissing, "未找到物料"));
 }
-var unit = platform.ProjectionQuery<RF.IUoM>().FirstOrDefault(x => x.NId == material.UoMNId);
+if (matches.Count > 1)
+{
+    return new ResolveUnit.Response(new ExecutionError(ExampleErrorCodes.MaterialAmbiguous, "请明确物料修订"));
+}
+var unitNId = matches[0];
+if (string.IsNullOrWhiteSpace(unitNId))
+{
+    return new ResolveUnit.Response(new ExecutionError(ExampleErrorCodes.UnitMissing, "物料没有单位编号"));
+}
+var unit = platform.ProjectionQuery<RF.IUoM>().Where(x => x.NId == unitNId)
+    .Select(x => new { x.Id, x.NId }).SingleOrDefault();
 ```
 
 该 Handler 类库需引用 `Siemens.SimaticIT.MasterData.MAT_MS.MSModel.ProjectionModel.dll` 和 `Siemens.SimaticIT.ReferenceData.UDM_RF.RFModel.ProjectionModel.dll`。修改物料或单位应调用目标域的写命令。若需求是长期保存跨域实体关系，还须按目标模型核对引用值类型；同域主从的普通导航不足以表达这项跨域契约。
@@ -304,21 +319,37 @@ var unit = platform.ProjectionQuery<RF.IUoM>().FirstOrDefault(x => x.NId == mate
 ```csharp
 using AppRead = Demo.Integration.SettingsApp.SettingsApp.POMModel.DataModel.ReadingModel;
 // 在 FBApp 的复合命令方法中
-var config = platform.ProjectionQuery<AppRead.ConfigurationEntry>().FirstOrDefault(x => x.NId == command.NId);
+var nid = command.NId;
+var config = platform.ProjectionQuery<AppRead.ConfigurationEntry>()
+    .Where(x => x.NId == nid).Select(x => new { x.Id, x.NId }).SingleOrDefault();
 ```
 
 FBLibrary 用同域事务模型的 `Query<IReason>()` 加载可更新实体。FBApp 和 FBExtAp 在复合命令中用 `platform.ProjectionQuery<T>()` 读取具体类，写入通过 Command 进入所属功能块。在 Reading Function 中，使用执行壳提供的 `Platform` 查询并返回结果。
 
 ### 查询提供程序能翻译的表达式
 
-**通用规则：** 像使用 EF 的查询一样，把交给查询提供程序的谓词与内存中的 C# 处理分开。优先写字段与参数比较、简单布尔组合；输入归一化、解析、字典查找先在查询外完成。例如：
+**通用规则：** 对 `Query<T>()`、`ProjectionQuery<T>()` 按 EF 式 `IQueryable` 编写。提供程序收到表达式树，普通 C# 能编译不代表运行时能翻译。以下规则也适用于预检查、后置动作、复合命令和 Reading Function。`command.Lines` 等已经在内存中的输入集合可直接做 C# 校验。
+
+1. **先取值。** 先判空，再把请求属性、另一条记录的属性、字典项、时间边界取成局部标量。按契约在查询外完成 `Trim`、解析、单位换算和格式化。避免在 lambda 内写 `command.Id`、`row.Code`、`DateTime.Now` 或 `id.ToString()`。
+2. **再筛选。** 在服务端落实授权范围和父子归属，再按字段与标量比较。可选条件用外层 `if` 追加 `Where`。跨库 `ProjectionQuery`（含 `Include` 引入的实体）尤其避免单个谓词混用 `&&`、`||`。连续 `Where` 表示 AND，不能替代 OR。跨域和跨库分别确认。
+3. **最后取结果。** 存在性用 `Any`，唯一键用 `Where(...).SingleOrDefault()`。按业务规则取首条时先排序并用唯一键打破并列，取末条用反向排序。只读时只投影需要的列，更新时保留事务实体。避免在 `Select` 后再追加带谓词的 `FirstOrDefault`。
+4. **明确执行位置。** `Where`、排序、分组和 `Select` 中都不要默认使用自定义方法、字典索引、带 `StringComparison` 的比较或嵌套平台调用。查询返回前禁止用全表 `ToList()` 或 `AsEnumerable()` 绕过翻译问题。事务查询在当前任务内完成。数据库列表型 Reading Function 优先把简单字段映射后的 `IQueryable` 直接赋给 `Data`，保留 OData 继续筛选、排序和分页的能力。
 
 ```csharp
-var nid = command.NId?.Trim();
-var reason = platform.Query<IReason>().FirstOrDefault(x => x.NId == nid);
+// 反例：查询同时做输入处理和逐行计算。
+// platform.Query<IReason>().Where(x => x.NId == command.NId.Trim() && MatchesRule(x.Name));
+
+// 示例假设已校验输入和访问范围，NId 在该范围内唯一。
+var nid = command.NId.Trim();
+var reason = platform.Query<IReason>()
+    .Where(x => x.NId == nid)
+    .Select(x => new { x.Id, x.Name })
+    .SingleOrDefault();
+// 至多一条记录，在内存中处理展示文本。
+var displayName = reason == null ? null : (reason.Name ?? string.Empty).Trim();
 ```
 
-自定义方法放进 `Where(x => MatchesRule(x))`、在谓词中解析字符串或查本地字典，都可能在执行时翻译失败。确需逐行计算时，先在服务端按主键、父键等条件缩小范围，取必要字段，再在内存计算。若内存条件会改变入选行或顺序，要在最终分页前处理。用目标平台实际执行包含代表性数据的查询来验证翻译；只对 `List<T>.AsQueryable()` 跑通不能验证平台提供程序。
+**设计建议：** 需要逐行计算时先检查[复杂查询的拆分与验收](references/query-expressions.md)。内存过滤或排序会影响总数和分页，不能只处理当前页。用目标提供程序执行真实请求，`List<T>.AsQueryable()` 只能验证内存逻辑。
 
 ### Command 的代码生成与项目接入
 
@@ -629,9 +660,10 @@ using HostRead = Siemens.SimaticIT.UAPI.PICore.PICore.PIPOMModel.DataModel.Readi
 using ExtRead = Demo.PICoreEx.PICore.DemoStepsExApp.POMModel.DataModel.ReadingModel;
 
 // 在扩展 CommandHandler 中，orderId 和 materialId 为已取得的 Guid。
-var order = platform.ProjectionQuery<HostRead.WorkOrder>().FirstOrDefault(x => x.Id == orderId);
-var properties = platform.ProjectionQuery<ExtRead.DemoStepsExApp_MaterialProperty>()
-    .Where(x => x.Material_Id == materialId).ToList();
+var order = platform.ProjectionQuery<HostRead.WorkOrder>()
+    .Where(x => x.Id == orderId).Select(x => new { x.Id, x.NId }).SingleOrDefault();
+var propertyIds = platform.ProjectionQuery<ExtRead.DemoStepsExApp_MaterialProperty>()
+    .Where(x => x.Material_Id == materialId).Select(x => x.Id).ToList();
 ```
 
 宿主实体沿用宿主公开名。扩展链接按左侧名称取类，扩展自行声明的读实体则按自己的 `ENTITY` 名取类，例如 `vWorkOrder`。前缀以 UL 和生成类型为准。遇到同名类型时用上述命名空间别名指明来源。
@@ -820,8 +852,9 @@ OUTPUT
 
 **业务文件 `ListRelatedZonesHandler.cs`**。业务入口接收模型生成的函数类型，用 `Platform.ProjectionQuery<T>()` 读 POM 已导入的实体。每行映射为契约的嵌套输出类型，再通过泛型响应的 `Data` 返回。空输入或无匹配项均返回空集合。
 
+**设计建议：** 这是一个需要两次查询的关联示例。仅在已确认工作中心的关联数有界、导航字段可投影、目标提供程序能翻译小集合 `Contains` 时采用。第一步只取目标编号，第二步保留查询供 OData 继续处理。示例上限 100 条链接仅用于演示超限保护，按目标规模调整。无法确认翻译或规模时，优先使用已验证的关联读模型，直接按工作中心编号过滤。普通单表查询参照下方工序示例。
+
 ```csharp
-using System.Collections.Generic;
 using System.Linq;
 using Siemens.SimaticIT.Handler;
 using Siemens.SimaticIT.Unified;
@@ -844,33 +877,48 @@ namespace Demo.Integration.SettingsApp.SettingsApp.POMModel.ReadingFunctions
         private FunctionResponse<ListRelatedZones.FunctionResponse> ListRelatedZonesHandler(
             ListRelatedZones readingFunction)
         {
-            var rows = new List<ListRelatedZones.FunctionResponse>();
-            if (!string.IsNullOrWhiteSpace(readingFunction.WorkCenterNId))
+            var center = readingFunction.WorkCenterNId;
+            if (string.IsNullOrWhiteSpace(center))
             {
-                var destinations = Platform.ProjectionQuery<EquipmentGraphLinkConfiguration>()
-                    .Include(link => link.Source)
-                    .Include(link => link.Destination)
-                    .Where(link => link.Source.EquipmentConfigurationNId == readingFunction.WorkCenterNId)
-                    .Select(link => link.Destination.EquipmentConfigurationNId)
-                    .ToList();
-
-                if (destinations.Any())
+                return new FunctionResponse<ListRelatedZones.FunctionResponse>()
                 {
-                    var zones = Platform.ProjectionQuery<EquipmentConfiguration>()
-                        .Where(e => destinations.Contains(e.NId) && e.LevelNId == "StorageZone")
-                        .ToList();
-                    foreach (var zone in zones)
-                    {
-                        rows.Add(new ListRelatedZones.FunctionResponse()
-                        {
-                            StorageZoneNId = zone.NId,
-                            StorageZoneName = zone.Name
-                        });
-                    }
-                }
+                    Data = Enumerable.Empty<ListRelatedZones.FunctionResponse>().AsQueryable()
+                };
             }
 
-            return new FunctionResponse<ListRelatedZones.FunctionResponse>() { Data = rows.AsQueryable() };
+            var maxLinks = 100;
+            var fetchCount = maxLinks + 1;
+            var keys = Platform.ProjectionQuery<EquipmentGraphLinkConfiguration>()
+                .Where(link => link.Source.EquipmentConfigurationNId == center)
+                .OrderBy(link => link.Id)
+                .Take(fetchCount)
+                .Select(link => link.Destination.EquipmentConfigurationNId)
+                .ToList();
+            if (keys.Count > maxLinks)
+            {
+                throw new System.InvalidOperationException("关联数量超过示例查询上限。");
+            }
+
+            var destinations = keys.Where(key => !string.IsNullOrWhiteSpace(key)).Distinct().ToList();
+            if (destinations.Count == 0)
+            {
+                return new FunctionResponse<ListRelatedZones.FunctionResponse>()
+                {
+                    Data = Enumerable.Empty<ListRelatedZones.FunctionResponse>().AsQueryable()
+                };
+            }
+
+            var level = "StorageZone";
+            var rows = Platform.ProjectionQuery<EquipmentConfiguration>()
+                .Where(e => e.LevelNId == level)
+                .Where(e => destinations.Contains(e.NId))
+                .OrderBy(e => e.NId).ThenBy(e => e.Id)
+                .Select(e => new ListRelatedZones.FunctionResponse()
+                {
+                    StorageZoneNId = e.NId,
+                    StorageZoneName = e.Name
+                });
+            return new FunctionResponse<ListRelatedZones.FunctionResponse>() { Data = rows };
         }
     }
 }
@@ -950,16 +998,15 @@ private FunctionResponse<DemoStepsExApp_ListOrderSteps.FunctionResponse> DemoSte
     DemoStepsExApp_ListOrderSteps readingFunction)
 {
     var orderId = readingFunction.WorkOrderId;
-    var steps = Platform.ProjectionQuery<HostRead.WorkOrderOperation>()
+    var rows = Platform.ProjectionQuery<HostRead.WorkOrderOperation>()
         .Where(step => step.WorkOrder_Id == orderId)
         .OrderBy(step => step.NId).ThenBy(step => step.Id)
-        .Select(step => new { step.Id, step.NId }).ToList();
-    var rows = steps.Select(step => new DemoStepsExApp_ListOrderSteps.FunctionResponse()
-    {
-        Id = step.Id,
-        StepNId = step.NId
-    });
-    return new FunctionResponse<DemoStepsExApp_ListOrderSteps.FunctionResponse>() { Data = rows.AsQueryable() };
+        .Select(step => new DemoStepsExApp_ListOrderSteps.FunctionResponse()
+        {
+            Id = step.Id,
+            StepNId = step.NId
+        });
+    return new FunctionResponse<DemoStepsExApp_ListOrderSteps.FunctionResponse>() { Data = rows };
 }
 ```
 
@@ -1210,7 +1257,8 @@ private RenameReason.Response RenameReasonHandler(RenameReason command)
         return new RenameReason.Response(new ExecutionError(ExampleErrorCodes.MissingReasonName, "名称无效"));
     }
 
-    var entity = platform.Query<IReason>().FirstOrDefault(x => x.Id == command.Id);
+    var id = command.Id;
+    var entity = platform.Query<IReason>().Where(x => x.Id == id).SingleOrDefault();
     if (entity == null)
     {
         return new RenameReason.Response(new ExecutionError(ExampleErrorCodes.ReasonMissing, "记录不存在"));
@@ -1227,7 +1275,8 @@ private RenameReason.Response RenameReasonHandler(RenameReason command)
 [HandlerEntryPoint]
 private DeleteReason.Response DeleteReasonHandler(DeleteReason command)
 {
-    var entity = platform.Query<IReason>().FirstOrDefault(x => x.Id == command.Id);
+    var id = command.Id;
+    var entity = platform.Query<IReason>().Where(x => x.Id == id).SingleOrDefault();
     if (entity != null)
     {
         platform.Delete(entity);
@@ -1446,15 +1495,17 @@ using AppRead = Demo.EntryApp.EntryApp.POMModel.DataModel.ReadingModel;
 private FunctionResponse<ReadEntryLines.FunctionResponse> ReadEntryLinesHandler(ReadEntryLines readingFunction)
 {
     var sheetId = readingFunction.SheetId;
-    var lines = Platform.ProjectionQuery<AppRead.EntryLine>()
+    var rows = Platform.ProjectionQuery<AppRead.EntryLine>()
         .Where(line => line.Sheet_Id == sheetId)
         .OrderBy(line => line.Position).ThenBy(line => line.Id)
-        .Select(line => new { line.Id, line.Position, line.Label }).ToList();
-    var rows = lines.Select(line => new ReadEntryLines.FunctionResponse()
-    {
-        SheetId = sheetId, LineId = line.Id, Position = line.Position, Label = line.Label
-    });
-    return new FunctionResponse<ReadEntryLines.FunctionResponse>() { Data = rows.AsQueryable() };
+        .Select(line => new ReadEntryLines.FunctionResponse()
+        {
+            SheetId = sheetId,
+            LineId = line.Id,
+            Position = line.Position,
+            Label = line.Label
+        });
+    return new FunctionResponse<ReadEntryLines.FunctionResponse>() { Data = rows };
 }
 ```
 
@@ -1614,16 +1665,19 @@ var heads = platform.ProjectionQuery<ExtRead.DemoStepsExApp_RecordMain>()
 2. **保存整张单。** 只修改契约允许且显式提交的字段。行只按 `DeletedRowIds` 删除；行内增改删同样可定义 `AddedDetails`、`UpdatedDetails`、`DeletedDetailIds`。未传的行、明细和集合保留。表头、行和明细的修改共用一个功能块根事务；任一变更都须原子校验并更新整单版本。成功后返回主 Id 和新版本供回读。若要求不同行可独立并发编辑，需要另定行级冲突规则。
 3. **删除整张单。** 在根命令中核对当前状态、归属、权限、预期版本和外部引用。`OnDeleteCascade` 决定放行删除后的关联行为。生产追溯要求保留的记录按已确认的作废或更正规则处理，记录操作者、时间和原因。
 
-功能块更新 Handler 可用下面的查询定位要改的单个明细。示例假定主记录已通过授权及状态检查，`mainId`、`rowId`、`detailId` 已从请求取出。每次查询都在同域事务模型上执行，入口最后按整单版本和事务规则提交。
+功能块更新 Handler 可用下面的查询定位要改的单个明细。示例假定主记录已通过授权及状态检查，`mainId`、`rowId`、`detailId` 已从请求取出。每次查询都在同域事务模型上执行，入口最后按整单版本和事务规则提交。以下假设事务接口已生成 `RecordMain_Id` 和 `RecordRow_Id`。仅有导航时，按实际模型核对导航键的翻译能力，保留父键约束。
 
 ```csharp
-var row = platform.Query<IRecordRow>().FirstOrDefault(x => x.Id == rowId && x.RecordMain.Id == mainId);
+var row = platform.Query<IRecordRow>()
+    .Where(x => x.RecordMain_Id == mainId)
+    .Where(x => x.Id == rowId).SingleOrDefault();
 if (row == null)
 {
     return new SaveRecord.Response(new ExecutionError(ExampleErrorCodes.RowMismatch, "记录行不属于当前记录"));
 }
 var detail = platform.Query<IRecordRowDetail>()
-    .FirstOrDefault(x => x.Id == detailId && x.RecordRow.Id == rowId);
+    .Where(x => x.RecordRow_Id == rowId)
+    .Where(x => x.Id == detailId).SingleOrDefault();
 if (detail == null)
 {
     return new SaveRecord.Response(new ExecutionError(ExampleErrorCodes.DetailMismatch, "明细不属于当前记录行"));

@@ -102,7 +102,7 @@ $options = @{
     Root = $codeRoot
     Profile = $siteProfile
     App = $appName
-    VSVersion = '2017'
+    VSVersion = $vsVersion  # 已核对的工程站 VS 年份
 }
 $plan = & $update @options
 $plan.Packages | Format-Table Step,Tag,Upstream,PackageKind,PackageName,PackageVersion,WouldReplace
@@ -157,7 +157,7 @@ $plan.Steps | Format-List
 | BuildPackage | Reload 后 buildsolutionpackage，会影响当前解决方案的打包内容 |
 | Deploy | BuildPackage 后由 SITUASolutionAdmin 在单一主机和工厂依次 stop、deploy、可选 updatedb、start |
 
-- 用本机两个工具的 --help、当前活动解决方案及站点运行手册验证名称、目标、参数和顺序。当前 OP2307 帮助列出 reloadextensionapp，但未明确其应用名参数。只有实际确认该版本接受 --app-name 后才允许将 extensionAppNameVerified 设为 true。发布前核实已加载的依赖版本、维护窗口和服务初始状态。仅当应用原本运行、可接受中断、允许各项操作且站点顺序一致时才选 Deploy。命令行不得包含凭据。
+- 用本机两个工具的 --help、当前活动解决方案及站点运行手册验证名称、目标、参数和顺序。核对 `reloadextensionapp` 的应用名参数。只有实际确认该版本接受 --app-name 后才允许将 extensionAppNameVerified 设为 true。发布前核实已加载的依赖版本、维护窗口和服务初始状态。仅当应用原本运行、可接受中断、允许各项操作且站点顺序一致时才选 Deploy。命令行不得包含凭据。
 - 无 -Apply 只返回计划。-Apply 先查机器、平台路径、工具、包清单和哈希。任何阶段失败立即停止，保留已执行步骤和退出码，查明服务状态，不自动恢复。尤其在数据库更新失败后避免盲目启动和重放。
 - 最终分别报告 Engineering、重载、解决方案包、部署、数据库、启动与线上验证。CLI 成功仍标记 RuntimeVerification=Pending。以实际应用版本、服务健康、授权账号读取 $metadata、实体 GET、页面菜单和授权范围内的业务验收为准。
 

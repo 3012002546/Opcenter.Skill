@@ -52,7 +52,8 @@ namespace Example.MasterData.EquipmentLibrary.MSModel.Commands
                 return new CreateTestEquipment.Response(error);
             }
 
-            if (platform.Query<ITestEquipment>().Any(x => x.Code == row.Code))
+            var code = row.Code;
+            if (platform.Query<ITestEquipment>().Any(x => x.Code == code))
             {
                 return new CreateTestEquipment.Response(new ExecutionError(EquipmentErrorCodes.DuplicateCode, "设备编码已存在。"));
             }

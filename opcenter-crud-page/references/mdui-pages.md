@@ -88,7 +88,7 @@ python scripts/mdui_pages.py join Work/new-pages Work/Entries.mdui --expect-sha2
 | [Items](../assets/mdui/list-detail/GroupDetails.contents/003-Items.json) | NId | SortOrder | ValueType |
 | [SpecificationLines](../assets/mdui/specifications/MaterialSpecs.json) | SpecName01 | SpecName01 | SpecName01、SpecName02 |
 
-两个模板的 `query` 保留父键过滤。默认排序交给分页器，避免再拼一个 `$orderby`。在 OP 2307 的服务端分页模式下，控件排序可能覆盖原查询中的第二排序键。若要求同值时按 Id 稳定分页，需验证服务端是否支持并保留次序，使用同值跨页数据检查漏行和重复。既有项目依赖多列排序时先核对最终请求，不能直接删掉约定的次序。
+两个模板的 `query` 保留父键过滤。默认排序交给分页器，避免再拼一个 `$orderby`。启用服务端分页时，控件排序可能覆盖原查询中的第二排序键。若要求同值时按 Id 稳定分页，需验证服务端是否支持并保留次序，使用同值跨页数据检查漏行和重复。既有项目依赖多列排序时先核对最终请求，不能直接删掉约定的次序。
 
 合并后逐个打开明细标签。即使无数据也应显示四项工具。用有数据的父项切换表格和列表，更改并重置排序，分组再取消，搜索再清空。检查请求只含一个有效的 `$orderby`，搜索条件与当前父键同时生效。切到其他父项或取消选择后不得残留旧行或旧选择。
 

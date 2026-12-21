@@ -26,8 +26,9 @@ namespace Example.OperationalData.OrderRules.OPModel.Commands
                 return new PreCheckResponse();
             }
 
+            var orderId = command.Id;
             var hasOperations = platform.Query<IWorkOrderOperation>()
-                .Any(operation => operation.WorkOrder_Id == command.Id);
+                .Any(operation => operation.WorkOrder_Id == orderId);
             if (!hasOperations)
             {
                 return new PreCheckResponse(new ExecutionError(MissingOperations, "工单尚无工序，无法开工。"));

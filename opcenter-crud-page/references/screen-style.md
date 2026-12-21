@@ -76,5 +76,5 @@ python $tool --project $project --spec $spec --zip $installerZip
 登记测试须校验服务公开方法、各页面允许的调用、下拉控件绑定及表格配置归属。浏览器测试须通过页面触发特殊字符查询、失败重查，并确认写入次数不变。
 
 - [登记回归](../scripts/test_registration.py) 默认只需要 Python。执行 `python ./scripts/test_registration.py`，脚本在临时目录创建最小 UI 外壳，独立生成两套不同模块，检查十文件、服务地址、命令、占位符、不同规格之间的名称泄漏、重复登记、过期 ZIP 和手工改动。检测到 Node 时附加 JS 语法检查。也可传入干净的目标 UI 骨架作为可选参数。
-- [设备台账浏览器回归](../scripts/test_screen.cjs) 需要 Node、Playwright、Chromium 和目标 App 的 OP2307 common/。运行 `node ./scripts/test_screen.cjs $generatedUi`，默认使用该 UI 自带控件。可追加控件所在的 UI 根目录、功能块全名、模块名和 App 服务短名。测试页单独声明 Permissions-Policy 以兼容 OP2307 的 unload 事件，无需修改目标工程。CHROME_BIN 可指定浏览器，PREVIEW_DIR 可指定截图目录。测试业务为 TestEquipment，其他业务需按实际契约替换 HTTP 数据和断言。此项不验证在线服务和真实权限。
+- [设备台账浏览器回归](../scripts/test_screen.cjs) 需要 Node、Playwright、Chromium 和目标 App 的 `common/`。运行 `node ./scripts/test_screen.cjs $generatedUi`，默认使用该 UI 自带控件。可追加控件所在的 UI 根目录、功能块全名、模块名和 App 服务短名。测试页单独声明 Permissions-Policy 以兼容在启动时注册 `unload` 的 UI 运行时，无需修改目标工程。CHROME_BIN 可指定浏览器，PREVIEW_DIR 可指定截图目录。测试业务为 TestEquipment，其他业务需按实际契约替换 HTTP 数据和断言。此项不验证在线服务和真实权限。
 - 报告须列出文件对照、路由与资源、GET/POST、构建与 ZIP、服务器验证五类结果。没有实际部署时明确标出未测的权限、服务端与数据库行为。

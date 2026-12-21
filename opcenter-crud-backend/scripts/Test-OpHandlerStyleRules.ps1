@@ -47,6 +47,26 @@ try {
     Assert-StyleFailure $postExec 'GetBaseCommandType' 'GetCommandType' 'Dispatch'
     Assert-StyleFailure $postExec ', Response response' '' 'Binding'
     Assert-StyleFailure $postExec '(SetWorkOrderStatus.Response)response' '(Other.Response)response' 'Binding'
+    $parameters.ReviewQueries=$true
+    & $check @parameters
+    Assert-StyleFailure $pre '== orderId' '== command.Id' 'QueryParameter'
+    Assert-StyleFailure $post '== orderId' '== keys[0]' 'QueryExpression'
+    Assert-StyleFailure $handler '== code' '== code.Trim()' 'QueryExpression'
+    Assert-StyleFailure $handler 'x.Code == code' 'Matches(x.Code)' 'QueryExpression'
+    $query='platform.Query<ITestEquipment>().Any(x => x.Code == code)'
+    Assert-StyleFailure $handler $query 'platform.ProjectionQuery<ITestEquipment>().Where(x => x.Code == code || x.Id == id).Any()' 'ProjectionCondition'
+    $original=[IO.File]::ReadAllText($handler)
+    try {
+        foreach ($safe in 'platform.Query<ITestEquipment>().Where(x => x.Code == code).ToList().Any(x => Matches(x.Code))',
+                          'platform.Query<ITestEquipment>().AsEnumerable().Any(x => Matches(x.Code))',
+                          'platform.Query<ITestEquipment>().Any(row => row.Code == code)',
+                          'command.Items.Any(x => Matches(x.Code))') {
+            [IO.File]::WriteAllText($handler,$original.Replace($query,$safe))
+            & $check @parameters
+        }
+        Write-Output 'PASS query boundaries and lambda parameter scope'
+    } finally { [IO.File]::WriteAllText($handler,$original) }
+    $parameters.Remove('ReviewQueries')
     Assert-StyleFailure $handler '    public partial' '  public partial' 'Indent'
     Assert-StyleFailure $handler 'if (error != null)' 'if (error != null) return null;' 'MissingBraces'
     Assert-StyleFailure $handler 'var error =' 'var Error =' 'CamelCase'

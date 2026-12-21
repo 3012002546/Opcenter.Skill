@@ -1,4 +1,4 @@
-// Exercise the actual OP2307 widgets, UI Router and runtime services with isolated HTTP endpoints.
+// Exercise the target application's widgets, UI Router and runtime services with isolated HTTP endpoints.
 const {chromium} = require('playwright');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 // Usage: node test_screen.cjs <generated UI> [target UI with common/] [functionalBlock] [moduleName] [appName]
@@ -65,7 +65,7 @@ async function run(){
  try{
  await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),name=decodeURI(url.pathname.slice(1));
-    // OP2307 registers unload during bootstrap. Scope this compatibility header to the isolated test page.
+    // Some runtimes register unload during bootstrap. Scope this compatibility header to the isolated test page.
     if(!name)return route.fulfill({contentType:'text/html',headers:{'Permissions-Policy':'unload=(self)'},body:html});
     if(name==='config.js')return route.fulfill({contentType:'text/javascript',body:config});
     if(url.pathname.startsWith(base)){
@@ -232,7 +232,7 @@ async function run(){
  assert(posts.every(r=>['UpdateTestEquipment','DeleteTestEquipment','CreateTestEquipment'].includes(r.name)));
  assert.equal(reads.filter(r=>r.includes('$count=true')).length>1,true);
  assert.deepEqual(errors,[]);
- console.log('PASS missing version and uncertain write, OP2307 SIT list and side panels, paging, filter, CRUD, soft disable, retry, stale update, timestamp precision and OData escaping');
+ console.log('PASS missing version and uncertain write, SIT list and side panels, paging, filter, CRUD, soft disable, retry, stale update, timestamp precision and OData escaping');
  }catch(e){console.log('panel',errors.slice(0,3),posts.length,await page.locator('[ui-view="property-area-container"] > .side-panel-property-area-body').allInnerTexts(),await page.evaluate(()=>window.s.current.name));throw e;}finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
